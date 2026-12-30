@@ -44,7 +44,7 @@ class SpeechIn(private val context: Context) {
     fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(context) ||
         (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context))
 
-    fun start(tag: String, preferOffline: Boolean, onEvent: (HearEvent) -> Unit) {
+    fun start(tag: String, preferOffline: Boolean, emit: (HearEvent) -> Unit) {
         cancel()
         val mySession = ++session
         val attempts = buildList {
@@ -57,15 +57,15 @@ class SpeechIn(private val context: Context) {
             }
         }
         if (attempts.isEmpty()) {
-            onEvent(HearEvent.Error("This phone has no speech recognition service. Use the keyboard button to type instead."))
+            emit(HearEvent.Error("This phone has no speech recognition service. Use the keyboard button to type instead."))
             return
         }
-        run(attempts, 0, tag, mySession, busyRetried = false, onEvent = onEvent)
+        attemptAt(attempts, 0, tag, mySession, busyRetried = false, emit = emit)
     }
 
-    private fun run(
+    private fun attemptAt(
         attempts: List<Attempt>, index: Int, tag: String, mySession: Int,
-        busyRetried: Boolean, onEvent: (HearEvent) -> Unit,
+        busyRetried: Boolean, emit: (HearEvent) -> Unit,
     ) {
         if (mySession != session) return
         destroyRecognizer()
@@ -74,16 +74,16 @@ class SpeechIn(private val context: Context) {
             if (attempt.onDevice && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             else SpeechRecognizer.createSpeechRecognizer(context)
         } catch (e: Exception) {
-            if (index + 1 < attempts.size) { run(attempts, index + 1, tag, mySession, false, onEvent) }
-            else onEvent(HearEvent.Error("Could not start listening on this phone."))
+            if (index + 1 < attempts.size) { attemptAt(attempts, index + 1, tag, mySession, false, emit) }
+            else emit(HearEvent.Error("Could not start listening on this phone."))
             return
         }
         recognizer = rec
         var heardSomething = false
         rec.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { if (mySession == session) onEvent(HearEvent.Ready) }
+            override fun onReadyForSpeech(params: Bundle?) { if (mySession == session) emit(HearEvent.Ready) }
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) { if (mySession == session) onEvent(HearEvent.Level(rmsdB)) }
+            override fun onRmsChanged(rmsdB: Float) { if (mySession == session) emit(HearEvent.Level(rmsdB)) }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -91,15 +91,15 @@ class SpeechIn(private val context: Context) {
             override fun onPartialResults(partialResults: Bundle?) {
                 if (mySession != session) return
                 val t = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!t.isNullOrBlank()) { heardSomething = true; onEvent(HearEvent.Partial(t)) }
+                if (!t.isNullOrBlank()) { heardSomething = true; emit(HearEvent.Partial(t)) }
             }
 
             override fun onResults(results: Bundle?) {
                 if (mySession != session) return
                 val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 destroyRecognizer()
-                if (t.isNullOrBlank()) onEvent(HearEvent.Error("I didn't catch that. Tap the mic and try again."))
-                else onEvent(HearEvent.Final(t))
+                if (t.isNullOrBlank()) emit(HearEvent.Error("I didn't catch that. Tap the mic and try again."))
+                else emit(HearEvent.Final(t))
             }
 
             override fun onError(error: Int) {
@@ -107,10 +107,10 @@ class SpeechIn(private val context: Context) {
                 val tryNext = !heardSomething && index + 1 < attempts.size && error in RETRY_NEXT
                 when {
                     error == ERROR_BUSY && !busyRetried -> main.postDelayed({
-                        run(attempts, index, tag, mySession, true, onEvent)
+                        attemptAt(attempts, index, tag, mySession, true, emit)
                     }, 400)
-                    tryNext -> main.postDelayed({ run(attempts, index + 1, tag, mySession, false, onEvent) }, 200)
-                    else -> { destroyRecognizer(); onEvent(HearEvent.Error(message(error))) }
+                    tryNext -> main.postDelayed({ attemptAt(attempts, index + 1, tag, mySession, false, emit) }, 200)
+                    else -> { destroyRecognizer(); emit(HearEvent.Error(message(error))) }
                 }
             }
         })
@@ -118,8 +118,8 @@ class SpeechIn(private val context: Context) {
         try {
             rec.startListening(intent)
         } catch (e: Exception) {
-            if (index + 1 < attempts.size) run(attempts, index + 1, tag, mySession, false, onEvent)
-            else onEvent(HearEvent.Error("Could not start listening on this phone."))
+            if (index + 1 < attempts.size) attemptAt(attempts, index + 1, tag, mySession, false, emit)
+            else emit(HearEvent.Error("Could not start listening on this phone."))
         }
     }
 
