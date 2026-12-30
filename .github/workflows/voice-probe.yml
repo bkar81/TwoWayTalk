@@ -1,0 +1,40 @@
+name: Voice probe
+on:
+  workflow_dispatch:
+  push:
+    paths: [ "tools/voice-candidates.txt", ".github/workflows/voice-probe.yml" ]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: List matching voice packs and read their licences
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out cards
+          gh api --paginate repos/k2-fsa/sherpa-onnx/releases/tags/tts-models --jq '.assets[] | "\(.name)\t\(.size)"' > out/all-tts-assets.tsv || true
+          wc -l out/all-tts-assets.tsv
+          grep -iE 'hi_|ta_|te_|kn_|tamil|telugu|kannada|hindi|indic|mms|kokoro' out/all-tts-assets.tsv > out/indic-and-kokoro.tsv || true
+          while read -r name; do
+            [ -z "$name" ] && continue
+            url="https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$name.tar.bz2"
+            if curl -sSfL -o "$name.tar.bz2" "$url"; then
+              size=$(stat -c %s "$name.tar.bz2")
+              mkdir -p "x/$name" && tar xjf "$name.tar.bz2" -C x
+              unpacked=$(du -sb "x/$name" | cut -f1)
+              files=$(cd "x/$name" && ls | tr '\n' ' ')
+              echo -e "$name\t$size\t$unpacked\t$files" >> out/voices.tsv
+              { echo "=== $name"; for f in MODEL_CARD README.md LICENSE; do [ -f "x/$name/$f" ] && { echo "--- $f"; head -c 4000 "x/$name/$f"; echo; }; done; for j in x/$name/*.onnx.json; do [ -f "$j" ] && python3 -c "import json,sys;d=json.load(open(sys.argv[1]));print('json:',d.get('language'),d.get('espeak'),d.get('audio'),'speakers',d.get('num_speakers'),list((d.get('speaker_id_map') or {}).keys())[:40])" "$j"; done; } > "cards/$name.txt"
+              rm -rf "x/$name" "$name.tar.bz2"
+            else
+              echo -e "$name\tMISSING" >> out/voices.tsv
+            fi
+          done < tools/voice-candidates.txt
+          cat out/voices.tsv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-probe
+          path: |
+            out
+            cards
