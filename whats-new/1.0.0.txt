@@ -1,0 +1,7 @@
+First release of TwoWay Talk.
+• Talk face to face: tap your mic, speak, and the other person hears it in their language.
+• Split screen with their half upside down, or one simple list.
+• Natural offline voices for English, Hindi, French and German; the phone's own voice for other languages.
+• Works without internet once the language packs are downloaded.
+• Type instead of speaking, replay, copy and share any line, history on your phone.
+• Large text mode, speech speed and voice choice. No account, no ads, no tracking.
