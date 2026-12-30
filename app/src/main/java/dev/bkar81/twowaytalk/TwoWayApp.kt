@@ -18,6 +18,9 @@ class TwoWayApp : Application() {
     lateinit var voiceOut: VoiceOut; private set
     lateinit var speechIn: SpeechIn; private set
 
+    /** Debug builds only: the sample conversation to show. */
+    var demoSession: Long? = null
+
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)

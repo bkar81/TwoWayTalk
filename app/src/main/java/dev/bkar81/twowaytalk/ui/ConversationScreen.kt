@@ -95,7 +95,7 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
     val speakingKey by app.voiceOut.speaking.collectAsState()
     val voiceError by app.voiceOut.lastError.collectAsState()
 
-    var session by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
+    var session by rememberSaveable { mutableStateOf(app.demoSession ?: System.currentTimeMillis()) }
     val lines = remember(all, session) { all.filter { it.session == session } }
 
     var listening by remember { mutableStateOf<Speaker?>(null) }

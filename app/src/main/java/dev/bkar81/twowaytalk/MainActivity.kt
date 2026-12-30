@@ -60,11 +60,23 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val app = application as TwoWayApp
+        // Debug builds only: open a screen directly and add sample lines, for automatic screenshots.
+        val startScreen = if (BuildConfig.DEBUG) intent?.getStringExtra("open")?.let { n -> Screen.entries.firstOrNull { it.name == n } } else null
+        if (BuildConfig.DEBUG && intent != null) {
+            val i = intent
+            if (i.getBooleanExtra("demo", false)) {
+                if (app.history.lines.value.isEmpty()) DemoData.add(app)
+                else app.demoSession = app.history.lines.value.last().session
+            }
+            if (i.hasExtra("split")) app.prefs.setSplitView(i.getBooleanExtra("split", true))
+            if (i.hasExtra("large")) app.prefs.setLargeText(i.getBooleanExtra("large", false))
+            i.getStringExtra("selftest")?.let { DemoData.selfTest(app, it.split(",").filter { s -> s.isNotBlank() }) }
+        }
         setContent {
             val large by app.prefs.largeText.collectAsState()
             TwoWayTheme {
                 CompositionLocalProvider(LocalTextScale provides if (large) 1.45f else 1f) {
-                    Box(Modifier.fillMaxSize().background(Bg)) { AppNav(app, this@MainActivity) }
+                    Box(Modifier.fillMaxSize().background(Bg)) { AppNav(app, this@MainActivity, startScreen) }
                 }
             }
         }
@@ -79,8 +91,8 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AppNav(app: TwoWayApp, activity: MainActivity) {
-    val stack = remember { mutableStateListOf(Screen.HOME) }
+private fun AppNav(app: TwoWayApp, activity: MainActivity, start: Screen?) {
+    val stack = remember { mutableStateListOf(Screen.HOME).also { if (start != null && start != Screen.HOME) it.add(start) } }
     val current = stack.last()
     val go: (Screen) -> Unit = { s -> if (stack.last() != s) stack.add(s) }
     val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.size - 1) else activity.finish() }
