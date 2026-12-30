@@ -5,6 +5,10 @@ on:
     paths-ignore: [ "README.md", "tools/**", ".github/workflows/voice-probe.yml" ]
   workflow_dispatch:
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   SHERPA_VERSION: "1.13.8"
 

@@ -255,15 +255,15 @@ fun openVoiceSettings(context: Context) {
         Intent(Settings.ACTION_SETTINGS),
     )
     for (i in intents) {
-        try { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (_: ActivityNotFoundException) {}
+        try { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (e: ActivityNotFoundException) {}
     }
 }
 
 fun installPhoneVoice(context: Context) {
     try {
         context.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: ActivityNotFoundException) {
+    } catch (e: ActivityNotFoundException) {
         try { context.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        catch (_: ActivityNotFoundException) { toast(context, "Open the phone's Settings > Text-to-speech to add voices.") }
+        catch (e: ActivityNotFoundException) { toast(context, "Open the phone's Settings > Text-to-speech to add voices.") }
     }
 }

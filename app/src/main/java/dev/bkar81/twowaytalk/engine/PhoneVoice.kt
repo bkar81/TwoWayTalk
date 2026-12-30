@@ -85,7 +85,7 @@ class PhoneVoice(private val context: Context) {
     suspend fun speak(text: String, locale: Locale, voiceName: String?, speed: Float) {
         val t = engine() ?: throw IllegalStateException("No speech engine on this phone")
         val voice = voiceName?.takeIf { it.isNotBlank() }?.let { n -> runCatching { t.voices.orEmpty().firstOrNull { it.name == n } }.getOrNull() }
-        if (voice != null) t.voice = voice else t.language = locale
+        if (voice != null) t.setVoice(voice) else t.setLanguage(locale)
         t.setSpeechRate(speed)
         t.setPitch(1.0f)
         val id = UUID.randomUUID().toString()

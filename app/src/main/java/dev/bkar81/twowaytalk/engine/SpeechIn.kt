@@ -153,6 +153,7 @@ class SpeechIn(private val context: Context) {
         }
 
     /** Asks the phone whether this language can be heard offline. Android 13 and newer only. */
+    @Suppress("DEPRECATION")
     suspend fun status(tag: String): ListenStatus = withContext(Dispatchers.Main) {
         if (!isAvailable()) return@withContext ListenStatus.NO_RECOGNIZER
         if (Build.VERSION.SDK_INT < 33) return@withContext ListenStatus.UNKNOWN
@@ -176,10 +177,21 @@ class SpeechIn(private val context: Context) {
         }
         runCatching { rec.destroy() }
         if (support == null) return@withContext ListenStatus.UNKNOWN
-        val installed = support.installedOnDeviceLanguages
-        val pending = support.pendingOnDeviceLanguages
-        val supported = support.supportedOnDeviceLanguages
-        val online = support.onlineLanguages
+        val installed: List<String>
+        val pending: List<String>
+        val supported: List<String>
+        val online: List<String>
+        if (Build.VERSION.SDK_INT >= 34) {
+            installed = support.installedOnDeviceLanguages
+            pending = support.pendingOnDeviceLanguages
+            supported = support.supportedOnDeviceLanguages
+            online = support.onlineLanguages
+        } else {
+            installed = support.installedLanguages
+            pending = support.pendingLanguages
+            supported = support.supportedLanguages
+            online = emptyList()
+        }
         when {
             matches(installed, tag) -> ListenStatus.OFFLINE_READY
             matches(pending, tag) -> ListenStatus.OFFLINE_DOWNLOADING
