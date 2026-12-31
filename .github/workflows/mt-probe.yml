@@ -1,0 +1,77 @@
+name: Translation probe
+# Test only: compares AI4Bharat IndicTrans2 (MIT) with the app's current ML Kit translation.
+on:
+  workflow_dispatch:
+  push:
+    paths: [ "tools/mt-probe/**", ".github/workflows/mt-probe.yml" ]
+env:
+  SHERPA_VERSION: "1.13.8"
+jobs:
+  indictrans2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "transformers==4.46.3" sentencepiece sacremoses huggingface_hub IndicTransToolkit 2>&1 | tail -5
+      - name: Run IndicTrans2
+        run: |
+          set -o pipefail
+          python tools/mt-probe/indictrans2_probe.py 2>&1 | tee mt-log.txt
+      - name: Results
+        if: always()
+        run: |
+          grep -E '^\{' mt-log.txt > mt-results.txt || true
+          grep -iE 'error|Traceback|exception' mt-log.txt | tail -20 >> mt-errors.txt || true
+          tail -40 mt-log.txt > mt-tail.txt
+          python3 tools/annotate-file.py mt-results.txt mt-errors.txt mt-tail.txt
+  mlkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Get the sherpa-onnx speech engine (Apache 2.0)
+        run: |
+          mkdir -p app/libs
+          curl -fsSL --retry 3 -o app/libs/sherpa-onnx.aar \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/sherpa-onnx-${SHERPA_VERSION}.aar"
+      - name: Add the test-only probe and build debug APK
+        run: |
+          set -o pipefail
+          python3 tools/mt-probe/make_mlkit_probe.py
+          ./gradlew --no-daemon assembleDebug 2>&1 | tee build.log
+      - name: Show build errors
+        if: failure()
+        run: python3 tools/annotate-log.py build.log
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Translate on an emulator with ML Kit
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          script: |
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb logcat -c
+            adb shell am start -W -n dev.bkar81.twowaytalk/.MainActivity --ez mtprobe true
+            for i in $(seq 1 60); do sleep 10; adb logcat -d -s TWT_TEST:* > mlkit-log.txt; grep -q MT_DONE mlkit-log.txt && break; done; cat mlkit-log.txt
+      - name: Results
+        if: always()
+        run: python3 tools/annotate-file.py mlkit-log.txt
