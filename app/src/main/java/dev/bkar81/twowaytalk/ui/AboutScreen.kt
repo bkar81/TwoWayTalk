@@ -61,7 +61,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 Column {
                     Credit("Translation", "Google ML Kit on-device translation (free, Google terms)")
                     Credit("Listening", "Android's built-in speech recognizer")
-                    Credit("Natural voices", "sherpa-onnx speech engine (Apache 2.0) with Piper voices")
+                    Credit("Natural voices", "sherpa-onnx speech engine (Apache 2.0) with Kokoro and Piper voices")
                     Credit("Phone voices", "Android's built-in text-to-speech")
                     Credit("Unpacking", "Apache Commons Compress (Apache 2.0)")
                     Spacer(Modifier.height(8.dp))

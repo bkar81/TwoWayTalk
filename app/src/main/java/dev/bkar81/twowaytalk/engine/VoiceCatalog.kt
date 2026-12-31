@@ -13,8 +13,10 @@ data class VoicePack(
     val sizeMb: Int,
     val licence: String,
     val source: String,
+    /** Where the pack is downloaded from, when it is not one of the sherpa-onnx project's own packs. */
+    val urlOverride: String? = null,
 ) {
-    val url: String get() = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$id.tar.bz2"
+    val url: String get() = urlOverride ?: "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$id.tar.bz2"
     val title: String get() = when (kind) {
         PackKind.KOKORO -> "Kokoro natural voices (English, Hindi, French)"
         PackKind.PIPER -> "Natural voice pack"
@@ -40,6 +42,10 @@ data class NaturalVoiceInfo(
 
 object VoiceCatalog {
     private const val KOKORO = "kokoro-int8-multi-lang-v1_0"
+    /** Packs converted for this app from free voices, hosted on the app's own GitHub release. */
+    private const val OWN = "https://github.com/bkar81/TwoWayTalk/releases/download/voices-1/"
+    private const val TA_M = "vits-piper-ta_IN-rasa_male-medium"
+    private const val TA_F = "vits-piper-ta_IN-rasa_female-medium"
 
     val packs: List<VoicePack> = listOf(
         VoicePack(KOKORO, PackKind.KOKORO, "model.int8.onnx", 127, "Apache 2.0",
@@ -56,6 +62,12 @@ object VoiceCatalog {
             "Piper voice trained on the SIWIS French recordings"),
         VoicePack("vits-piper-fr_FR-upmc-medium", PackKind.PIPER, "fr_FR-upmc-medium.onnx", 76, "CC BY-SA 4.0",
             "Piper voice trained on the UPMC French recordings"),
+        VoicePack(TA_M, PackKind.PIPER, "ta_IN-rasa_male-medium.onnx", 64, "CC BY 4.0",
+            "Piper voice (man) trained on the AI4Bharat Rasa Tamil recordings by Varadhan, Sankar, Raju and Khapra (IIT Madras)",
+            urlOverride = "$OWN$TA_M.tar.bz2"),
+        VoicePack(TA_F, PackKind.PIPER, "ta_IN-rasa_female-medium.onnx", 64, "CC BY 4.0",
+            "Piper voice (woman) trained on the AI4Bharat Rasa Tamil recordings by Varadhan, Sankar, Raju and Khapra (IIT Madras)",
+            urlOverride = "$OWN$TA_F.tar.bz2"),
     )
 
     val voices: List<NaturalVoiceInfo> = listOf(
@@ -77,6 +89,9 @@ object VoiceCatalog {
         NaturalVoiceInfo("piper-fr-f", "Siwis", "vits-piper-fr_FR-siwis-medium", "fr", "female", "", best = true),
         NaturalVoiceInfo("piper-fr-m", "Pierre", "vits-piper-fr_FR-upmc-medium", "fr", "male", "", speakerId = 1),
         NaturalVoiceInfo("kokoro-fr-f", "Siwis (Kokoro)", KOKORO, "fr", "female", "", speakerId = 30, engineLang = "fr"),
+        // Tamil
+        NaturalVoiceInfo("piper-ta-f", "Rasa", TA_F, "ta", "female", "", best = true),
+        NaturalVoiceInfo("piper-ta-m", "Rasa", TA_M, "ta", "male", ""),
         // German
         NaturalVoiceInfo("piper-de-m", "Thorsten", "vits-piper-de_DE-thorsten-medium", "de", "male", "", best = true),
         NaturalVoiceInfo("piper-de-f", "Kerstin", "vits-piper-de_DE-kerstin-low", "de", "female", "lighter quality"),

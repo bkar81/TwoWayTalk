@@ -1,0 +1,5 @@
+New in 1.0.3:
+- Natural Tamil voices: a man and a woman (Rasa). Download them once in Language packs, about 64 MB each, then they work offline.
+- Better phone voices: the app now picks the best voice installed, and uses Google's speech engine for Tamil, Telugu and Kannada when your phone has it.
+- The voice list shows each voice's quality and offers smoother online voices.
+- New "Install better voices" button.

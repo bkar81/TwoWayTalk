@@ -38,11 +38,20 @@ import dev.bkar81.twowaytalk.engine.VoiceChoice
 @Composable
 fun VoicePickerDialog(app: TwoWayApp, lang: String, onDismiss: () -> Unit) {
     val language = Languages.byCode(lang)
+    val context = androidx.compose.ui.platform.LocalContext.current
     val packStates by app.packs.states.collectAsState()
     val speaking by app.voiceOut.speaking.collectAsState()
     val saved by app.prefs.voiceChoicesRaw.collectAsState()
     var phoneVoices by remember { mutableStateOf<List<PhoneVoiceInfo>>(emptyList()) }
-    LaunchedEffect(lang) { phoneVoices = app.voiceOut.phone.voices(language.locale) }
+    // Read the list again when coming back from the install screen.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var resumed by remember { mutableStateOf(0) }
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumed++ }
+        lifecycle.lifecycle.addObserver(obs)
+        onDispose { lifecycle.lifecycle.removeObserver(obs) }
+    }
+    LaunchedEffect(lang, resumed) { phoneVoices = app.voiceOut.phone.voices(language.locale) }
 
     val current = remember(saved, packStates) { app.prefs.voiceChoice(lang) }
     val effective = remember(saved, packStates) { app.voiceOut.choiceFor(lang) }
@@ -87,11 +96,13 @@ fun VoicePickerDialog(app: TwoWayApp, lang: String, onDismiss: () -> Unit) {
                         selected = effective is VoiceChoice.Natural && effective.voice.key == v.key,
                         choice = VoiceChoice.Natural(v)) { app.prefs.setVoiceChoice(lang, "natural:${v.key}") }
                 }
-                Option("phone-default", "Phone voice (default)", "The phone's own speech engine",
+                Option("phone-default", "Phone voice (automatic)",
+                    "Uses the best ${language.englishName} voice installed in ${app.voiceOut.phone.engineLabel(language.locale)}" +
+                        (phoneVoices.firstOrNull { it.auto }?.let { ": " + it.label.substringBefore(" ·") } ?: ""),
                     selected = effective is VoiceChoice.Phone && (effective.voiceName == null),
                     choice = VoiceChoice.Phone(null)) { app.prefs.setVoiceChoice(lang, "phone:") }
                 phoneVoices.forEach { v ->
-                    Option("phone-${v.name}", v.label, "",
+                    Option("phone-${v.name}", v.label, if (v.auto) "Picked automatically" else "",
                         selected = effective is VoiceChoice.Phone && effective.voiceName == v.name,
                         choice = VoiceChoice.Phone(v.name)) { app.prefs.setVoiceChoice(lang, "phone:${v.name}") }
                 }
@@ -101,6 +112,13 @@ fun VoicePickerDialog(app: TwoWayApp, lang: String, onDismiss: () -> Unit) {
                         color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
                     )
                 }
+                Text(
+                    "Better phone voices: open the install screen, pick ${language.englishName}, then download the voices it offers.",
+                    color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp),
+                )
+                TextButton(onClick = {
+                    installPhoneVoice(context, app.voiceOut.phone.enginePackageFor(language.locale))
+                }) { Text("Install better voices") }
                 if (current != null) {
                     TextButton(onClick = { app.prefs.setVoiceChoice(lang, null) }) { Text("Reset to automatic") }
                 }

@@ -205,7 +205,7 @@ private fun LangPackCard(app: TwoWayApp, code: String, isPair: Boolean, refreshT
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
                 Text(phoneText, color = if (phone == PhoneLangStatus.READY) TextMain else TextDim, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 if (phone == PhoneLangStatus.MISSING_DATA || phone == PhoneLangStatus.NOT_SUPPORTED) {
-                    TextButton(onClick = { installPhoneVoice(context) }) { Text("Install") }
+                    TextButton(onClick = { installPhoneVoice(context, app.voiceOut.phone.enginePackageFor(lang.locale)) }) { Text("Install") }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -276,9 +276,14 @@ fun openVoiceSettings(context: Context) {
     }
 }
 
-fun installPhoneVoice(context: Context) {
+fun installPhoneVoice(context: Context, enginePackage: String? = null) {
     try {
-        context.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val i = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (enginePackage != null) i.setPackage(enginePackage)
+        try { context.startActivity(i) } catch (e: ActivityNotFoundException) {
+            if (enginePackage == null) throw e
+            context.startActivity(i.setPackage(null))
+        }
     } catch (e: ActivityNotFoundException) {
         try { context.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (e: ActivityNotFoundException) { toast(context, "Open the phone's Settings > Text-to-speech to add voices.") }
