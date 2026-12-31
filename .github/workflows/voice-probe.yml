@@ -32,6 +32,18 @@ jobs:
             fi
           done < tools/voice-candidates.txt
           cat out/voices.tsv
+      - name: Results 0
+        if: always()
+        run: python3 tools/annotate.py 0 10
+      - name: Results 1
+        if: always()
+        run: python3 tools/annotate.py 10 20
+      - name: Results 2
+        if: always()
+        run: python3 tools/annotate.py 20 30
+      - name: Results 3
+        if: always()
+        run: python3 tools/annotate.py 30 40
       - uses: actions/upload-artifact@v4
         with:
           name: voice-probe
