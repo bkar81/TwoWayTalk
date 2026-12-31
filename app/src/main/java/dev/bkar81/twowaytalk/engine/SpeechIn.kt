@@ -25,7 +25,8 @@ sealed class HearEvent {
     data class Partial(val text: String) : HearEvent()
     data class Final(val text: String) : HearEvent()
     data class Level(val rms: Float) : HearEvent()
-    data class Error(val message: String) : HearEvent()
+    /** [canUsePhoneScreen]: Android's own voice typing screen may still work. */
+    data class Error(val message: String, val canUsePhoneScreen: Boolean = false) : HearEvent()
     data object Ready : HearEvent()
 }
 
@@ -41,23 +42,27 @@ class SpeechIn(private val context: Context) {
 
     private data class Attempt(val onDevice: Boolean, val preferOffline: Boolean)
 
+    /** Languages whose offline try failed in this session, so the next tap goes straight online. */
+    private val offlineFailed = HashSet<String>()
+
     fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(context) ||
         (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context))
 
     fun start(tag: String, preferOffline: Boolean, emit: (HearEvent) -> Unit) {
         cancel()
         val mySession = ++session
+        val tryOffline = preferOffline && tag !in offlineFailed
         val attempts = buildList {
-            if (preferOffline && Build.VERSION.SDK_INT >= 33 &&
+            if (tryOffline && Build.VERSION.SDK_INT >= 33 &&
                 SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
             ) add(Attempt(onDevice = true, preferOffline = true))
             if (SpeechRecognizer.isRecognitionAvailable(context)) {
-                add(Attempt(onDevice = false, preferOffline = preferOffline))
-                if (preferOffline) add(Attempt(onDevice = false, preferOffline = false))
+                add(Attempt(onDevice = false, preferOffline = tryOffline))
+                if (tryOffline) add(Attempt(onDevice = false, preferOffline = false))
             }
         }
         if (attempts.isEmpty()) {
-            emit(HearEvent.Error("This phone has no speech recognition service. Use the keyboard button to type instead."))
+            emit(HearEvent.Error("Mic: this phone has no speech service for the app. Use the keyboard button to type instead.", canUsePhoneScreen = true))
             return
         }
         attemptAt(attempts, 0, tag, mySession, busyRetried = false, emit = emit)
@@ -75,7 +80,7 @@ class SpeechIn(private val context: Context) {
             else SpeechRecognizer.createSpeechRecognizer(context)
         } catch (e: Exception) {
             if (index + 1 < attempts.size) { attemptAt(attempts, index + 1, tag, mySession, false, emit) }
-            else emit(HearEvent.Error("Could not start listening on this phone."))
+            else emit(HearEvent.Error("Mic: could not start listening on this phone.", canUsePhoneScreen = true))
             return
         }
         recognizer = rec
@@ -98,19 +103,24 @@ class SpeechIn(private val context: Context) {
                 if (mySession != session) return
                 val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 destroyRecognizer()
-                if (t.isNullOrBlank()) emit(HearEvent.Error("I didn't catch that. Tap the mic and try again."))
+                if (t.isNullOrBlank()) emit(HearEvent.Error("Mic: I didn't catch that. Tap the mic and try again."))
                 else emit(HearEvent.Final(t))
             }
 
             override fun onError(error: Int) {
                 if (mySession != session) return
+                // Release the speech service first, then give it time before the next try:
+                // restarting it too quickly makes it drop the request.
+                destroyRecognizer()
+                if (!heardSomething && attempt.preferOffline && error in RETRY_NEXT) offlineFailed.add(tag)
+                val restartGlitch = error == ERROR_BUSY || error == SpeechRecognizer.ERROR_CLIENT || error == 11
                 val tryNext = !heardSomething && index + 1 < attempts.size && error in RETRY_NEXT
                 when {
-                    error == ERROR_BUSY && !busyRetried -> main.postDelayed({
+                    restartGlitch && !busyRetried && !heardSomething -> main.postDelayed({
                         attemptAt(attempts, index, tag, mySession, true, emit)
-                    }, 400)
-                    tryNext -> main.postDelayed({ attemptAt(attempts, index + 1, tag, mySession, false, emit) }, 200)
-                    else -> { destroyRecognizer(); emit(HearEvent.Error(message(error))) }
+                    }, 1200)
+                    tryNext -> main.postDelayed({ attemptAt(attempts, index + 1, tag, mySession, false, emit) }, 800)
+                    else -> emit(HearEvent.Error(message(error), canUsePhoneScreen = error !in QUIET_ERRORS))
                 }
             }
         })
@@ -119,9 +129,15 @@ class SpeechIn(private val context: Context) {
             rec.startListening(intent)
         } catch (e: Exception) {
             if (index + 1 < attempts.size) attemptAt(attempts, index + 1, tag, mySession, false, emit)
-            else emit(HearEvent.Error("Could not start listening on this phone."))
+            else emit(HearEvent.Error("Mic: could not start listening on this phone.", canUsePhoneScreen = true))
         }
     }
+
+    private fun isOnline(): Boolean = runCatching {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+        caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }.getOrDefault(true)
 
     /** Stop listening and keep what was heard so far. */
     fun stop() { runCatching { recognizer?.stopListening() } }
@@ -236,19 +252,21 @@ class SpeechIn(private val context: Context) {
 
     private fun message(error: Int): String = when (error) {
         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-            "I didn't catch that. Tap the mic and try again."
-        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, 11 ->
-            "Listening needs the internet for this language on this phone. Download the offline listening pack in Language packs, or type instead."
-        12, 13 ->
-            "This phone can't listen in this language yet. Check Language packs, or type instead."
-        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is needed to listen."
-        SpeechRecognizer.ERROR_AUDIO -> "The microphone is busy or not working."
-        10 -> "The speech service is busy. Wait a moment and try again."
-        else -> "Listening stopped (code $error). Tap the mic to try again."
+            "Mic: I didn't catch that. Tap the mic and try again."
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Mic: the microphone permission is needed to listen."
+        SpeechRecognizer.ERROR_AUDIO -> "Mic: the microphone is busy or not working."
+        else -> if (!isOnline() && error in NETWORK_ERRORS)
+            "Mic: this phone needs the internet to listen in this language. Connect, get the phone's offline speech pack, or type instead."
+        else if (error == 12 || error == 13)
+            "Mic: the phone's speech service can't listen in this language (code $error). Try the phone's voice typing, or type instead."
+        else
+            "Mic: the phone's speech service stopped (code $error). Tap the mic to try again, or use the phone's voice typing."
     }
 
     companion object {
         private const val ERROR_BUSY = 8
+        private val NETWORK_ERRORS = setOf(SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER, 11)
+        private val QUIET_ERRORS = setOf(SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT, SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)
         private val RETRY_NEXT = setOf(
             SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER,
             SpeechRecognizer.ERROR_CLIENT, 10, 11, 12, 13,

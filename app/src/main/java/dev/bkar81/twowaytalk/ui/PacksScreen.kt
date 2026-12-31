@@ -128,7 +128,8 @@ private fun LangPackCard(app: TwoWayApp, code: String, isPair: Boolean, refreshT
     val trReady = code in downloaded
     val naturals = VoiceCatalog.packsForLang(code)
     val naturalReady = naturals.any { packStates[it.id]?.installed == true }
-    val listenOk = listen == ListenStatus.OFFLINE_READY
+    // Only count listening as missing when the phone says a pack can be fetched or the language can't be heard.
+    val listenOk = listen !in setOf(ListenStatus.OFFLINE_CAN_DOWNLOAD, ListenStatus.NOT_SUPPORTED, ListenStatus.NO_RECOGNIZER)
     val speakOk = naturalReady || phone == PhoneLangStatus.READY
 
     Card {
@@ -139,7 +140,11 @@ private fun LangPackCard(app: TwoWayApp, code: String, isPair: Boolean, refreshT
                     if (isPair) Text("In your current pair", color = Teal, fontSize = 12.sp)
                 }
                 val missing = listOf(!trReady, !listenOk, !speakOk).count { it }
-                if (missing == 0) Pill("Ready offline", Good) else Pill("$missing missing", Amber)
+                when {
+                    missing == 0 && listen == ListenStatus.OFFLINE_READY -> Pill("Ready offline", Good)
+                    missing == 0 -> Pill("Ready", Good)
+                    else -> Pill("$missing missing", Amber)
+                }
             }
             Spacer(Modifier.height(10.dp))
 
@@ -169,7 +174,7 @@ private fun LangPackCard(app: TwoWayApp, code: String, isPair: Boolean, refreshT
                 ListenStatus.OFFLINE_CAN_DOWNLOAD -> "Needs internet until you get the phone's offline pack" to false
                 ListenStatus.ONLINE_ONLY -> "Works with internet. This phone has no offline pack for it" to false
                 ListenStatus.NOT_SUPPORTED -> "This phone can't listen in this language. Typing still works" to false
-                ListenStatus.UNKNOWN -> "Can't check on this phone. Works with internet; offline if the phone's voice typing pack is installed" to false
+                ListenStatus.UNKNOWN -> "Works with internet. This phone can't tell the app if it also works offline" to false
                 ListenStatus.NO_RECOGNIZER -> "No speech service on this phone. Typing still works" to false
             }
             PackRow("Listening", listenText, listenGood) {
@@ -213,12 +218,21 @@ private fun LangPackCard(app: TwoWayApp, code: String, isPair: Boolean, refreshT
 
 @Composable
 private fun PackRow(title: String, detail: String, good: Boolean, action: @Composable () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.weight(1f)) {
+    // Short details sit beside their button; long ones go above it so they don't wrap word by word.
+    if (detail.length <= 34) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Medium, fontSize = scaled(15))
+                Text(detail, color = if (good) Good else TextDim, fontSize = 13.sp)
+            }
+            action()
+        }
+    } else {
+        Column(Modifier.fillMaxWidth()) {
             Text(title, fontWeight = FontWeight.Medium, fontSize = scaled(15))
             Text(detail, color = if (good) Good else TextDim, fontSize = 13.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { action() }
         }
-        action()
     }
 }
 
@@ -230,7 +244,7 @@ private fun NaturalRow(app: TwoWayApp, p: VoicePack, lang: String) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 val voices = VoiceCatalog.forLang(lang).filter { it.packId == p.id }
-                Text(voices.joinToString(" + ") { it.gender.replaceFirstChar { c -> c.uppercase() } + (if (it.accent.isNotBlank()) " (${it.accent})" else "") } +
+                Text(voices.joinToString(", ") { "${it.name} (${it.gender}" + (if (it.accent.isNotBlank()) ", ${it.accent}" else "") + ")" } +
                     (if (p.kind == PackKind.KOKORO) " · Kokoro pack, also speaks English, Hindi and French" else ""), fontSize = scaled(14))
                 Text(
                     (if (st?.installed == true) "On this phone" else "About ${p.sizeMb} MB") + " · Licence: ${p.licence}",

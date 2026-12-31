@@ -54,6 +54,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var pendingVoiceTyping: ((String?) -> Unit)? = null
+
+    private val voiceTyping = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val cb = pendingVoiceTyping
+        pendingVoiceTyping = null
+        val text = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        cb?.invoke(if (result.resultCode == RESULT_OK) text else null)
+    }
+
+    /** Opens Android's own voice typing screen for [tag]. Returns false if the phone has none. */
+    fun startPhoneVoiceTyping(tag: String, onResult: (String?) -> Unit): Boolean {
+        val i = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, tag)
+            putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        return try {
+            pendingVoiceTyping = onResult
+            voiceTyping.launch(i)
+            true
+        } catch (e: android.content.ActivityNotFoundException) {
+            pendingVoiceTyping = null
+            false
+        }
+    }
+
     fun setKeepScreenOn(on: Boolean) {
         if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

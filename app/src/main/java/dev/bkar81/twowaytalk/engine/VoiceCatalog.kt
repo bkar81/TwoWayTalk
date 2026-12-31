@@ -24,6 +24,7 @@ data class VoicePack(
 /** One natural voice for one language. */
 data class NaturalVoiceInfo(
     val key: String,
+    val name: String,
     val packId: String,
     val lang: String,
     val gender: String,
@@ -34,8 +35,7 @@ data class NaturalVoiceInfo(
     val best: Boolean = false,
 ) {
     val pack: VoicePack get() = VoiceCatalog.pack(packId)
-    val label: String get() = "Natural $gender voice" + (if (accent.isNotBlank()) " ($accent)" else "") +
-        (if (pack.kind == PackKind.KOKORO) " · Kokoro" else "")
+    val label: String get() = "$name · natural $gender" + (if (accent.isNotBlank()) ", $accent" else "")
 }
 
 object VoiceCatalog {
@@ -59,22 +59,27 @@ object VoiceCatalog {
     )
 
     val voices: List<NaturalVoiceInfo> = listOf(
-        // English
-        NaturalVoiceInfo("kokoro-en-f", KOKORO, "en", "female", "American", speakerId = 3, engineLang = "en-us", best = true),
-        NaturalVoiceInfo("kokoro-en-m", KOKORO, "en", "male", "American", speakerId = 16, engineLang = "en-us"),
-        NaturalVoiceInfo("kokoro-en-gb-f", KOKORO, "en", "female", "British", speakerId = 21, engineLang = "en-gb-x-rp"),
-        NaturalVoiceInfo("piper-en-f", "vits-piper-en_US-ljspeech-medium", "en", "female", "American, smaller download"),
-        NaturalVoiceInfo("piper-en-m", "vits-piper-en_US-joe-medium", "en", "male", "American, smaller download"),
+        // English (Kokoro speaker numbers from its v1.0 voice list)
+        NaturalVoiceInfo("kokoro-en-f", "Heart", KOKORO, "en", "female", "American", speakerId = 3, engineLang = "en-us", best = true),
+        NaturalVoiceInfo("kokoro-en-m", "Michael", KOKORO, "en", "male", "American", speakerId = 16, engineLang = "en-us"),
+        NaturalVoiceInfo("kokoro-en-m2", "Adam", KOKORO, "en", "male", "American", speakerId = 11, engineLang = "en-us"),
+        NaturalVoiceInfo("kokoro-en-m3", "Puck", KOKORO, "en", "male", "American", speakerId = 18, engineLang = "en-us"),
+        NaturalVoiceInfo("kokoro-en-gb-m", "George", KOKORO, "en", "male", "British", speakerId = 26, engineLang = "en-gb-x-rp"),
+        NaturalVoiceInfo("kokoro-en-gb-m2", "Lewis", KOKORO, "en", "male", "British", speakerId = 27, engineLang = "en-gb-x-rp"),
+        NaturalVoiceInfo("kokoro-en-gb-f", "Emma", KOKORO, "en", "female", "British", speakerId = 21, engineLang = "en-gb-x-rp"),
+        NaturalVoiceInfo("kokoro-en-gb-f2", "Lily", KOKORO, "en", "female", "British", speakerId = 23, engineLang = "en-gb-x-rp"),
+        NaturalVoiceInfo("piper-en-f", "LJ", "vits-piper-en_US-ljspeech-medium", "en", "female", "American, smaller download"),
+        NaturalVoiceInfo("piper-en-m", "Joe", "vits-piper-en_US-joe-medium", "en", "male", "American, smaller download"),
         // Hindi
-        NaturalVoiceInfo("kokoro-hi-f", KOKORO, "hi", "female", "", speakerId = 31, engineLang = "hi", best = true),
-        NaturalVoiceInfo("kokoro-hi-m", KOKORO, "hi", "male", "", speakerId = 33, engineLang = "hi"),
+        NaturalVoiceInfo("kokoro-hi-f", "Alpha", KOKORO, "hi", "female", "", speakerId = 31, engineLang = "hi", best = true),
+        NaturalVoiceInfo("kokoro-hi-m", "Omega", KOKORO, "hi", "male", "", speakerId = 33, engineLang = "hi"),
         // French
-        NaturalVoiceInfo("piper-fr-f", "vits-piper-fr_FR-siwis-medium", "fr", "female", "", best = true),
-        NaturalVoiceInfo("piper-fr-m", "vits-piper-fr_FR-upmc-medium", "fr", "male", "", speakerId = 1),
-        NaturalVoiceInfo("kokoro-fr-f", KOKORO, "fr", "female", "", speakerId = 30, engineLang = "fr"),
+        NaturalVoiceInfo("piper-fr-f", "Siwis", "vits-piper-fr_FR-siwis-medium", "fr", "female", "", best = true),
+        NaturalVoiceInfo("piper-fr-m", "Pierre", "vits-piper-fr_FR-upmc-medium", "fr", "male", "", speakerId = 1),
+        NaturalVoiceInfo("kokoro-fr-f", "Siwis (Kokoro)", KOKORO, "fr", "female", "", speakerId = 30, engineLang = "fr"),
         // German
-        NaturalVoiceInfo("piper-de-m", "vits-piper-de_DE-thorsten-medium", "de", "male", "", best = true),
-        NaturalVoiceInfo("piper-de-f", "vits-piper-de_DE-kerstin-low", "de", "female", "lighter quality"),
+        NaturalVoiceInfo("piper-de-m", "Thorsten", "vits-piper-de_DE-thorsten-medium", "de", "male", "", best = true),
+        NaturalVoiceInfo("piper-de-f", "Kerstin", "vits-piper-de_DE-kerstin-low", "de", "female", "lighter quality"),
     )
 
     fun pack(id: String): VoicePack = packs.first { it.id == id }

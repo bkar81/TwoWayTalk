@@ -105,6 +105,8 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
     var typing by remember { mutableStateOf<Speaker?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var missingPacks by remember { mutableStateOf(false) }
+    var phoneTypingFor by remember { mutableStateOf<Speaker?>(null) }
+    var theirHint by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
 
     DisposableEffect(keepOn) {
@@ -117,6 +119,8 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
     LaunchedEffect(my, their) {
         app.translate.refresh()
         app.voiceOut.warmUp(their)
+        // The hint on their half, in their own language when the translation pack is on the phone.
+        theirHint = runCatching { app.translate.translate(THEIR_HINT, "en", their) }.getOrNull()
     }
     LaunchedEffect(voiceError) {
         voiceError?.let { toast(context, it); app.voiceOut.clearError() }
@@ -131,6 +135,7 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
         busy = speaker
         message = null
         missingPacks = false
+        phoneTypingFor = null
         scope.launch {
             try {
                 val translated = app.translate.translate(text.trim(), from, to)
@@ -165,7 +170,10 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
                     is HearEvent.Partial -> partial = ev.text
                     is HearEvent.Level -> level = ((ev.rms + 2f) / 12f).coerceIn(0f, 1f)
                     is HearEvent.Final -> { listening = null; partial = ""; level = 0f; process(speaker, ev.text, false) }
-                    is HearEvent.Error -> { listening = null; partial = ""; level = 0f; message = ev.message }
+                    is HearEvent.Error -> {
+                        listening = null; partial = ""; level = 0f; message = ev.message
+                        phoneTypingFor = if (ev.canUsePhoneScreen) speaker else null
+                    }
                     HearEvent.Ready -> {}
                 }
             }
@@ -198,15 +206,19 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
             onBack = onBack,
         ) {
             IconButton(onClick = { app.prefs.swap() }) { Icon(Icons.Default.SwapVert, "Swap languages") }
-            IconButton(onClick = { app.prefs.setSplitView(!split) }) {
-                Icon(if (split) Icons.Default.ViewStream else Icons.Default.ViewAgenda, if (split) "Single view" else "Split view")
-            }
-            IconButton(onClick = { app.prefs.setLargeText(!large) }) {
-                Icon(Icons.Default.TextFields, "Large text", tint = if (large) Teal else TextMain)
-            }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "More") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (split) "Single view" else "Split view") },
+                        leadingIcon = { Icon(if (split) Icons.Default.ViewStream else Icons.Default.ViewAgenda, null) },
+                        onClick = { menu = false; app.prefs.setSplitView(!split) },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (large) "Normal text" else "Large text") },
+                        leadingIcon = { Icon(Icons.Default.TextFields, null, tint = if (large) Teal else TextMain) },
+                        onClick = { menu = false; app.prefs.setLargeText(!large) },
+                    )
                     DropdownMenuItem(text = { Text("New conversation") }, onClick = {
                         menu = false; app.voiceOut.stop(); session = System.currentTimeMillis()
                     })
@@ -236,6 +248,14 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
                 ) {
                     Text(m, fontSize = scaled(14), modifier = Modifier.weight(1f))
                     if (missingPacks) TextButton(onClick = { onOpen(Screen.PACKS) }) { Text("Get") }
+                    phoneTypingFor?.let { who ->
+                        TextButton(onClick = {
+                            val tag = Languages.listeningTag(Languages.byCode(langOf(who)), app.prefs.englishAccent.value)
+                            message = null; phoneTypingFor = null
+                            val ok = activity.startPhoneVoiceTyping(tag) { text -> if (!text.isNullOrBlank()) process(who, text, false) }
+                            if (!ok) message = "Mic: this phone has no voice typing screen. Use the keyboard button to type."
+                        }) { Text("Phone voice typing") }
+                    }
                     IconButton(onClick = { message = null }) { Icon(Icons.Default.Close, "Dismiss") }
                 }
             }
@@ -243,12 +263,12 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
 
         if (split) {
             Box(Modifier.weight(1f).rotate(180f)) {
-                PersonPanel(Speaker.THEM, their, my, Amber, state, actions, app.voiceOut.describe(their))
+                PersonPanel(Speaker.THEM, their, my, Amber, state, actions, app.voiceOut.describe(their), theirHint)
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2A323D)))
             banner()
             Box(Modifier.weight(1f)) {
-                PersonPanel(Speaker.ME, my, their, Teal, state, actions, app.voiceOut.describe(my))
+                PersonPanel(Speaker.ME, my, their, Teal, state, actions, app.voiceOut.describe(my), null)
             }
         } else {
             Box(Modifier.weight(1f)) { SingleView(my, their, state, actions) }
@@ -257,6 +277,8 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
         }
     }
 }
+
+private const val THEIR_HINT = "Tap the microphone and speak. I will hear it in my language."
 
 private data class PanelState(
     val lines: List<Line>,
@@ -282,7 +304,7 @@ private class PanelActions(
 @Composable
 private fun PersonPanel(
     owner: Speaker, lang: String, otherLang: String, accent: Color,
-    s: PanelState, a: PanelActions, voiceLabel: String,
+    s: PanelState, a: PanelActions, voiceLabel: String, hint: String?,
 ) {
     val listState = rememberLazyListState()
     val shown = s.lines.asReversed()
@@ -321,7 +343,7 @@ private fun PersonPanel(
                 item(key = "hint") {
                     Text(
                         if (owner == Speaker.ME) "Tap the mic and speak ${Languages.byCode(lang).englishName}."
-                        else "${Languages.byCode(lang).nativeName}: tap the mic and speak.",
+                        else hint ?: "${Languages.byCode(lang).nativeName}: tap the mic and speak.",
                         color = TextDim, fontSize = scaled(16), modifier = Modifier.padding(12.dp),
                     )
                 }

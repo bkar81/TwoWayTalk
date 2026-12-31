@@ -82,8 +82,10 @@ fun SettingsScreen(app: TwoWayApp, onBack: () -> Unit, onOpen: (Screen) -> Unit)
                             Modifier.fillMaxWidth().clickable { picking = code }.padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(Languages.byCode(code).englishName, fontSize = scaled(16), modifier = Modifier.weight(1f))
-                            Text(app.voiceOut.describe(code), color = Teal, fontSize = 13.sp)
+                            Text(Languages.byCode(code).englishName, fontSize = scaled(16), maxLines = 1, softWrap = false,
+                                modifier = Modifier.padding(end = 12.dp))
+                            Text(app.voiceOut.describe(code), color = Teal, fontSize = 13.sp, maxLines = 2,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
                         }
                     }
                     TextButton(onClick = { onOpen(Screen.PACKS) }) { Text("Download natural voices") }
