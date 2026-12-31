@@ -1,0 +1,94 @@
+name: Voice packs
+# Converts free Tamil Piper voices (CC BY 4.0, AI4Bharat Rasa data) into packs the app downloads,
+# checks they speak with the same engine version the app uses, and puts them on the "voices-1" release.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  SHERPA_VERSION: "1.13.8"
+jobs:
+  tamil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          pip install --quiet onnx huggingface_hub soundfile
+          pip install --quiet "sherpa-onnx==${SHERPA_VERSION}" || pip install --quiet sherpa-onnx
+          python -c "import sherpa_onnx; print('::notice::sherpa-onnx python', sherpa_onnx.__version__)" || true
+      - name: Get espeak-ng-data from a sherpa-onnx pack of the same engine version
+        run: |
+          curl -fsSL -o de.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-de_DE-thorsten-medium.tar.bz2
+          tar xjf de.tar.bz2 vits-piper-de_DE-thorsten-medium/espeak-ng-data
+          mv vits-piper-de_DE-thorsten-medium/espeak-ng-data espeak-ng-data
+          ls espeak-ng-data | grep -E '^ta' && echo "::notice::espeak-ng-data has Tamil: $(ls espeak-ng-data | grep -E '^ta' | tr '\n' ' ')"
+      - name: Make the packs and test them
+        run: |
+          set -e
+          mkdir -p packs samples
+          for who in male female; do
+            id="vits-piper-ta_IN-rasa_${who}-medium"
+            python - "$who" <<'PY'
+          import sys
+          from huggingface_hub import hf_hub_download
+          who = sys.argv[1]
+          repo = f"tinisoft/piper-ta_IN-rasa_{who}-medium"
+          for f in (f"ta_IN-rasa_{who}-medium.onnx", f"ta_IN-rasa_{who}-medium.onnx.json", "README.md"):
+              try:
+                  p = hf_hub_download(repo, f, local_dir=f"src-{who}")
+                  print("got", p)
+              except Exception as e:
+                  print("missing", f, e)
+          PY
+            {
+              echo "Tamil Piper voice ($who), medium quality."
+              echo "Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)."
+              echo "Trained on the AI4Bharat Rasa expressive speech dataset (CC BY 4.0):"
+              echo "Praveen Srinivasa Varadhan, Ashwin Sankar, Giri Raju, Mitesh M. Khapra, 'Rasa: Building Expressive Speech Synthesis Systems for Indian Languages in Low-resource Settings', INTERSPEECH 2024."
+              echo "Voice published by tinisoft: https://huggingface.co/tinisoft/piper-ta_IN-rasa_${who}-medium"
+              echo "Converted for the sherpa-onnx engine (metadata, tokens.txt, espeak-ng-data from sherpa-onnx). No change to the voice weights."
+              echo
+              [ -f "src-$who/README.md" ] && cat "src-$who/README.md"
+            } > "card-$who.txt"
+            python tools/make-voice-pack.py "src-$who/ta_IN-rasa_${who}-medium.onnx" "src-$who/ta_IN-rasa_${who}-medium.onnx.json" espeak-ng-data "packs/$id" "card-$who.txt"
+            python - "$id" "$who" <<'PY'
+          import sys, time, soundfile as sf, sherpa_onnx
+          pid, who = sys.argv[1], sys.argv[2]
+          d = f"packs/{pid}"
+          cfg = sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(
+              vits=sherpa_onnx.OfflineTtsVitsModelConfig(model=f"{d}/ta_IN-rasa_{who}-medium.onnx", tokens=f"{d}/tokens.txt", data_dir=f"{d}/espeak-ng-data"),
+              num_threads=2, provider="cpu"), max_num_sentences=1)
+          tts = sherpa_onnx.OfflineTts(cfg)
+          lines = [l.split("\t")[1].strip() for l in open("tools/mt-probe/voice-lines.tsv", encoding="utf-8") if l.startswith("ta\t")]
+          for n, text in enumerate(lines, 1):
+              t0 = time.time(); a = tts.generate(text, sid=0, speed=1.0); took = time.time() - t0
+              secs = len(a.samples) / a.sample_rate if a.samples else 0
+              sf.write(f"samples/sherpa-tamil-{who}-{n}.wav", a.samples, a.sample_rate)
+              print(f"::notice::{pid} line {n}: audio={secs:.1f}s made_in={took:.2f}s")
+          PY
+            tar -C packs -cjf "packs/$id.tar.bz2" "$id"
+            echo "::notice::$id.tar.bz2 $(stat -c %s packs/$id.tar.bz2) bytes, unpacked $(du -sm packs/$id | cut -f1) MB"
+          done
+      - name: Put the packs on the voices-1 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view voices-1 >/dev/null 2>&1 || gh release create voices-1 --prerelease --target "$GITHUB_SHA" \
+            --title "Voice packs (not an app release)" \
+            --notes "Free natural voice packs that TwoWay Talk downloads on request. Tamil voices: CC BY 4.0, trained on the AI4Bharat Rasa dataset; see MODEL_CARD inside each pack."
+          gh release upload voices-1 packs/*.tar.bz2 --clobber
+          gh release view voices-1 --json assets --jq '.assets[] | "::notice::asset \(.name) \(.size)"'
+      - name: Add the test recordings to the ci-out branch
+        if: always()
+        run: |
+          mkdir -p /tmp/ci && cd /tmp/ci
+          git clone -q --depth 1 -b ci-out "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" .
+          rm -rf voice-samples-sherpa && cp -r "$GITHUB_WORKSPACE/samples" voice-samples-sherpa || true
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -qm "Sherpa Tamil samples for ${GITHUB_SHA}" && git push -q origin ci-out || true
