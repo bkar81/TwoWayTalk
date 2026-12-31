@@ -38,6 +38,6 @@ adb exec-out screencap -p > "$OUT/09-after-selftest.png"
 adb shell am start -W -n $PKG/.MainActivity --es open PACKS
 sleep 7
 adb exec-out screencap -p > "$OUT/10-packs-after-download.png"
-grep -E "TWT_TEST|AndroidRuntime|FATAL" "$OUT/logcat-full.txt" | head -200 > "$OUT/important-log.txt"
+grep -E "TWT_TEST|AndroidRuntime|FATAL|F DEBUG|libc|has died|lowmemorykiller|Fatal signal|ANR in|sherpa|natural-voice" "$OUT/logcat-full.txt" | tail -250 > "$OUT/important-log.txt"
 cat "$OUT/selftest-log.txt"
 exit 0
