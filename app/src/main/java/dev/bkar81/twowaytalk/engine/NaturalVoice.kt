@@ -4,7 +4,9 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import kotlinx.coroutines.Dispatchers
@@ -29,21 +31,28 @@ class NaturalVoice(private val packs: VoicePacks) {
     private var loadedId: String? = null
     private var loaded: OfflineTts? = null
 
-    private suspend fun engineFor(pack: VoicePack): OfflineTts = withContext(gen) {
+    private suspend fun engineFor(pack: VoicePack, firstLang: String): OfflineTts = withContext(gen) {
         loaded?.takeIf { loadedId == pack.id }?.let { return@withContext it }
         loaded?.release()
         loaded = null; loadedId = null
         val dir = packs.dir(pack)
         val espeak = File(dir, "espeak-ng-data")
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4).let { if (it > 2) it - 1 else it }
+        val dataDir = if (espeak.exists()) espeak.absolutePath else ""
+        val model = File(dir, pack.modelFile).absolutePath
+        val tokens = File(dir, "tokens.txt").absolutePath
         val config = OfflineTtsConfig(
             model = OfflineTtsModelConfig(
-                vits = OfflineTtsVitsModelConfig(
-                    model = File(dir, pack.modelFile).absolutePath,
-                    tokens = File(dir, "tokens.txt").absolutePath,
-                    dataDir = if (espeak.exists()) espeak.absolutePath else "",
-                    lengthScale = 1.0f,
-                ),
+                vits = if (pack.kind == PackKind.PIPER) OfflineTtsVitsModelConfig(
+                    model = model, tokens = tokens, dataDir = dataDir, lengthScale = 1.0f,
+                ) else OfflineTtsVitsModelConfig(),
+                kokoro = if (pack.kind == PackKind.KOKORO) OfflineTtsKokoroModelConfig(
+                    model = model,
+                    voices = File(dir, "voices.bin").absolutePath,
+                    tokens = tokens,
+                    dataDir = dataDir,
+                    lang = firstLang.ifBlank { "en-us" },
+                ) else OfflineTtsKokoroModelConfig(),
                 numThreads = threads,
                 debug = false,
                 provider = "cpu",
@@ -57,10 +66,11 @@ class NaturalVoice(private val packs: VoicePacks) {
     }
 
     /** Loads the voice ahead of time so the first line speaks faster. */
-    suspend fun warmUp(pack: VoicePack) { runCatching { engineFor(pack) } }
+    suspend fun warmUp(voice: NaturalVoiceInfo) { runCatching { engineFor(voice.pack, voice.engineLang) } }
 
-    suspend fun speak(text: String, pack: VoicePack, speed: Float) = coroutineScope {
-        val tts = engineFor(pack)
+    suspend fun speak(text: String, voice: NaturalVoiceInfo, speed: Float) = coroutineScope {
+        val pack = voice.pack
+        val tts = engineFor(pack, voice.engineLang)
         val sampleRate = withContext(gen) { tts.sampleRate() }
         val sentences = Sentences.split(text)
         if (sentences.isEmpty()) return@coroutineScope
@@ -69,7 +79,11 @@ class NaturalVoice(private val packs: VoicePacks) {
             try {
                 for (s in sentences) {
                     if (!isActive) break
-                    val out = tts.generate(text = s, sid = pack.speakerId, speed = speed)
+                    val out = if (pack.kind == PackKind.KOKORO && voice.engineLang.isNotBlank()) {
+                        tts.generateWithConfig(s, GenerationConfig(sid = voice.speakerId, speed = speed, extra = mapOf("lang" to voice.engineLang)))
+                    } else {
+                        tts.generate(text = s, sid = voice.speakerId, speed = speed)
+                    }
                     audio.send(out.samples)
                 }
             } finally {

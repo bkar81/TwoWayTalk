@@ -54,6 +54,7 @@ import dev.bkar81.twowaytalk.engine.PhoneLangStatus
 import dev.bkar81.twowaytalk.engine.TranslateEngine
 import dev.bkar81.twowaytalk.engine.VoiceCatalog
 import dev.bkar81.twowaytalk.engine.VoicePack
+import dev.bkar81.twowaytalk.engine.PackKind
 import kotlinx.coroutines.launch
 
 @Composable
@@ -125,7 +126,7 @@ private fun LangPackCard(app: TwoWayApp, code: String, isPair: Boolean, refreshT
     }
 
     val trReady = code in downloaded
-    val naturals = VoiceCatalog.forLang(code)
+    val naturals = VoiceCatalog.packsForLang(code)
     val naturalReady = naturals.any { packStates[it.id]?.installed == true }
     val listenOk = listen == ListenStatus.OFFLINE_READY
     val speakOk = naturalReady || phone == PhoneLangStatus.READY
@@ -188,7 +189,7 @@ private fun LangPackCard(app: TwoWayApp, code: String, isPair: Boolean, refreshT
             if (naturals.isEmpty()) {
                 Text("No free natural voice exists for this language yet, so the phone's own voice speaks it.", color = TextDim, fontSize = 13.sp)
             }
-            naturals.forEach { p -> NaturalRow(app, p) }
+            naturals.forEach { p -> NaturalRow(app, p, code) }
             val phoneText = when (phone) {
                 null -> "Checking…"
                 PhoneLangStatus.READY -> "Phone voice is ready (backup)"
@@ -222,13 +223,15 @@ private fun PackRow(title: String, detail: String, good: Boolean, action: @Compo
 }
 
 @Composable
-private fun NaturalRow(app: TwoWayApp, p: VoicePack) {
+private fun NaturalRow(app: TwoWayApp, p: VoicePack, lang: String) {
     val states by app.packs.states.collectAsState()
     val st = states[p.id]
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(p.label.replaceFirstChar { it.uppercase() }, fontSize = scaled(14))
+                val voices = VoiceCatalog.forLang(lang).filter { it.packId == p.id }
+                Text(voices.joinToString(" + ") { it.gender.replaceFirstChar { c -> c.uppercase() } + (if (it.accent.isNotBlank()) " (${it.accent})" else "") } +
+                    (if (p.kind == PackKind.KOKORO) " · Kokoro pack, also speaks English, Hindi and French" else ""), fontSize = scaled(14))
                 Text(
                     (if (st?.installed == true) "On this phone" else "About ${p.sizeMb} MB") + " · Licence: ${p.licence}",
                     color = if (st?.installed == true) Good else TextDim, fontSize = 12.sp,

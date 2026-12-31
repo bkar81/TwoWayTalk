@@ -74,7 +74,7 @@ fun VoicePickerDialog(app: TwoWayApp, lang: String, onDismiss: () -> Unit) {
         title = { Text("Voice for ${language.englishName}") },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                val installed = VoiceCatalog.forLang(lang).filter { packStates[it.id]?.installed == true }
+                val installed = VoiceCatalog.forLang(lang).filter { packStates[it.packId]?.installed == true }
                 if (installed.isEmpty()) {
                     Text(
                         if (VoiceCatalog.forLang(lang).isEmpty()) "No free natural voice exists for this language yet, so the phone's own voice is used."
@@ -82,10 +82,10 @@ fun VoicePickerDialog(app: TwoWayApp, lang: String, onDismiss: () -> Unit) {
                         color = TextDim, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
-                installed.forEach { p ->
-                    Option(p.id, p.label, "Offline · ${p.licence}",
-                        selected = effective is VoiceChoice.Natural && effective.pack.id == p.id,
-                        choice = VoiceChoice.Natural(p)) { app.prefs.setVoiceChoice(lang, "natural:${p.id}") }
+                installed.forEach { v ->
+                    Option(v.key, v.label, "Offline · Licence: ${v.pack.licence}",
+                        selected = effective is VoiceChoice.Natural && effective.voice.key == v.key,
+                        choice = VoiceChoice.Natural(v)) { app.prefs.setVoiceChoice(lang, "natural:${v.key}") }
                 }
                 Option("phone-default", "Phone voice (default)", "The phone's own speech engine",
                     selected = effective is VoiceChoice.Phone && (effective.voiceName == null),

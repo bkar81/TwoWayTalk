@@ -126,7 +126,7 @@ fun HomeScreen(app: TwoWayApp, onStart: () -> Unit, onOpen: (Screen) -> Unit) {
             } else {
                 val noNatural = listOf(my, their).distinct().filter { l ->
                     dev.bkar81.twowaytalk.engine.VoiceCatalog.forLang(l).isNotEmpty() &&
-                        dev.bkar81.twowaytalk.engine.VoiceCatalog.forLang(l).none { packStates[it.id]?.installed == true }
+                        dev.bkar81.twowaytalk.engine.VoiceCatalog.forLang(l).none { packStates[it.packId]?.installed == true }
                 }
                 if (noNatural.isNotEmpty()) {
                     Spacer(Modifier.height(14.dp))

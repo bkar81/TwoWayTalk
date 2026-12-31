@@ -51,7 +51,7 @@ class VoicePacks(private val context: Context) {
         }
     }
 
-    fun installedFor(lang: String): List<VoicePack> = VoiceCatalog.forLang(lang).filter { isInstalled(it) }
+    fun installedVoices(lang: String): List<NaturalVoiceInfo> = VoiceCatalog.forLang(lang).filter { isInstalled(it.pack) }
 
     fun sizeOnDisk(pack: VoicePack): Long = dir(pack).walkBottomUp().filter { it.isFile }.sumOf { it.length() }
 
@@ -170,6 +170,6 @@ class VoicePacks(private val context: Context) {
     /** Skip files the voice does not need, like sample audio. */
     private fun keep(rel: String): Boolean {
         val lower = rel.lowercase()
-        return !(lower.endsWith(".wav") || lower.endsWith(".mp3") || lower.startsWith("test_wavs/"))
+        return !(lower.endsWith(".wav") || lower.endsWith(".mp3") || lower.startsWith("test_wavs/") || lower.startsWith("dict/") || lower.endsWith(".fst"))
     }
 }

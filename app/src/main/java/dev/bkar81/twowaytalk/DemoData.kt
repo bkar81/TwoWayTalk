@@ -43,7 +43,7 @@ object DemoData {
                 Log.i(TAG, "TRANSLATE $from>$to ${if (r.isSuccess) "OK" else "FAIL"} ${System.currentTimeMillis() - t0}ms: ${r.getOrElse { it.message }}")
             }
             for (id in packIds) {
-                val pack = VoiceCatalog.byId(id) ?: continue
+                val pack = VoiceCatalog.packById(id) ?: continue
                 val t0 = System.currentTimeMillis()
                 app.packs.download(pack)
                 var waited = 0
@@ -54,11 +54,14 @@ object DemoData {
                 }
                 val st = app.packs.states.value[id]
                 Log.i(TAG, "PACK $id installed=${st?.installed} error=${st?.error} ${System.currentTimeMillis() - t0}ms size=${app.packs.sizeOnDisk(pack) / 1048576}MB")
+                Log.i(TAG, "FILES $id " + (app.packs.dir(pack).list()?.joinToString(",") ?: "none"))
                 if (st?.installed == true) {
-                    val s0 = System.currentTimeMillis()
-                    val text = dev.bkar81.twowaytalk.data.Languages.sample(pack.lang) ?: "Hello"
-                    val r = runCatching { app.voiceOut.natural.speak(text, pack, 1.0f) }
-                    Log.i(TAG, "SPEAK $id ${if (r.isSuccess) "OK" else "FAIL ${r.exceptionOrNull()}"} ${System.currentTimeMillis() - s0}ms")
+                    for (v in VoiceCatalog.voices.filter { it.packId == id }) {
+                        val s0 = System.currentTimeMillis()
+                        val text = dev.bkar81.twowaytalk.data.Languages.sample(v.lang) ?: "Hello"
+                        val r = runCatching { app.voiceOut.natural.speak(text, v, 1.0f) }
+                        Log.i(TAG, "SPEAK ${v.key} ${if (r.isSuccess) "OK" else "FAIL ${r.exceptionOrNull()}"} ${System.currentTimeMillis() - s0}ms")
+                    }
                 }
             }
             Log.i(TAG, "SELFTEST_DONE")

@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 
 /** The voice that will speak a language. */
 sealed class VoiceChoice {
-    data class Natural(val pack: VoicePack) : VoiceChoice()
+    data class Natural(val voice: NaturalVoiceInfo) : VoiceChoice()
     data class Phone(val voiceName: String?) : VoiceChoice()
 }
 
@@ -38,18 +38,18 @@ class VoiceOut(
         val saved = prefs.voiceChoice(lang)
         if (saved != null) {
             if (saved.startsWith("natural:")) {
-                val p = VoiceCatalog.byId(saved.removePrefix("natural:"))
-                if (p != null && packs.isInstalled(p)) return VoiceChoice.Natural(p)
+                val v = VoiceCatalog.voice(saved.removePrefix("natural:"))
+                if (v != null && packs.isInstalled(v.pack)) return VoiceChoice.Natural(v)
             } else if (saved.startsWith("phone:")) {
                 return VoiceChoice.Phone(saved.removePrefix("phone:").ifBlank { null })
             }
         }
-        val installed = packs.installedFor(lang).firstOrNull()
+        val installed = packs.installedVoices(lang).sortedByDescending { it.best }.firstOrNull()
         return if (installed != null) VoiceChoice.Natural(installed) else VoiceChoice.Phone(null)
     }
 
     fun describe(lang: String): String = when (val c = choiceFor(lang)) {
-        is VoiceChoice.Natural -> c.pack.label
+        is VoiceChoice.Natural -> c.voice.label
         is VoiceChoice.Phone -> "Phone voice"
     }
 
@@ -64,7 +64,7 @@ class VoiceOut(
             try {
                 when (choice) {
                     is VoiceChoice.Natural -> try {
-                        natural.speak(text, choice.pack, speed)
+                        natural.speak(text, choice.voice, speed)
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (e: Throwable) {
@@ -95,7 +95,7 @@ class VoiceOut(
 
     fun warmUp(lang: String) {
         val c = choiceFor(lang)
-        if (c is VoiceChoice.Natural) scope.launch { natural.warmUp(c.pack) }
+        if (c is VoiceChoice.Natural) scope.launch { natural.warmUp(c.voice) }
         else phone.init()
     }
 }

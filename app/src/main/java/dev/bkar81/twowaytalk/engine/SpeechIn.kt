@@ -187,9 +187,14 @@ class SpeechIn(private val context: Context) {
             supported = support.supportedOnDeviceLanguages
             online = support.onlineLanguages
         } else {
-            installed = support.installedLanguages
-            pending = support.pendingLanguages
-            supported = support.supportedLanguages
+            // Android 13 names, hidden from newer SDKs: read them by name.
+            fun list(name: String): List<String> = runCatching {
+                @Suppress("UNCHECKED_CAST")
+                (support.javaClass.getMethod(name).invoke(support) as? List<String>).orEmpty()
+            }.getOrDefault(emptyList())
+            installed = list("getInstalledLanguages")
+            pending = list("getPendingLanguages")
+            supported = list("getSupportedLanguages")
             online = emptyList()
         }
         when {

@@ -66,8 +66,9 @@ fun AboutScreen(onBack: () -> Unit) {
                     Credit("Unpacking", "Apache Commons Compress (Apache 2.0)")
                     Spacer(Modifier.height(8.dp))
                     VoiceCatalog.packs.forEach { p ->
+                        val langs = VoiceCatalog.voices.filter { it.packId == p.id }.map { Languages.byCode(it.lang).englishName }.distinct().joinToString(", ")
                         Text(
-                            "${Languages.byCode(p.lang).englishName}, ${p.gender}: ${p.source}. Licence: ${p.licence}.",
+                            "$langs: ${p.source}. Licence: ${p.licence}.",
                             color = TextDim, fontSize = 12.sp, modifier = Modifier.padding(vertical = 2.dp),
                         )
                     }

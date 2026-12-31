@@ -118,7 +118,7 @@ jobs:
       - name: Screens and self-test on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          SELFTEST_PACKS: "vits-piper-en_GB-southern_english_female-medium,vits-piper-hi_IN-priyamvada-medium,vits-piper-de_DE-thorsten-medium,vits-piper-fr_FR-siwis-medium"
+          SELFTEST_PACKS: "kokoro-int8-multi-lang-v1_0,vits-piper-de_DE-thorsten-medium,vits-piper-fr_FR-upmc-medium"
         with:
           api-level: 34
           target: google_apis

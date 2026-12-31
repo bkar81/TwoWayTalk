@@ -25,7 +25,7 @@ jobs:
               unpacked=$(du -sb "x/$name" | cut -f1)
               files=$(cd "x/$name" && ls | tr '\n' ' ')
               echo -e "$name\t$size\t$unpacked\t$files" >> out/voices.tsv
-              { echo "=== $name"; for f in MODEL_CARD README.md LICENSE; do [ -f "x/$name/$f" ] && { echo "--- $f"; head -c 4000 "x/$name/$f"; echo; }; done; for j in x/$name/*.onnx.json; do [ -f "$j" ] && python3 -c "import json,sys;d=json.load(open(sys.argv[1]));print('json:',d.get('language'),d.get('espeak'),d.get('audio'),'speakers',d.get('num_speakers'),list((d.get('speaker_id_map') or {}).keys())[:40])" "$j"; done; } > "cards/$name.txt"
+              { echo "=== $name"; for f in MODEL_CARD README.md LICENSE; do [ -f "x/$name/$f" ] && { echo "--- $f"; head -c 4000 "x/$name/$f"; echo; }; done; for j in x/$name/*.onnx.json; do [ -f "$j" ] && python3 -c "import json,sys;d=json.load(open(sys.argv[1]));print('json:',d.get('language'),d.get('espeak'),d.get('audio'),'speakers',d.get('num_speakers'),d.get('speaker_id_map'))" "$j"; done; } > "cards/$name.txt"
               rm -rf "x/$name" "$name.tar.bz2"
             else
               echo -e "$name\tMISSING" >> out/voices.tsv
