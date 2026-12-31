@@ -4,13 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "indictrans2, mlkit or both"
+        description: "indictrans2, mlkit, both, voices or all"
         default: both
+permissions:
+  contents: write
 env:
   SHERPA_VERSION: "1.13.8"
 jobs:
   indictrans2:
-    if: inputs.only != 'mlkit'
+    if: contains(fromJSON('["indictrans2","both","all"]'), inputs.only)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -52,7 +54,7 @@ jobs:
           tail -30 mt-log.txt > mt-tail.txt
           python3 tools/annotate-file.py mt-results.txt mt-errors.txt mt-tail.txt
   mlkit:
-    if: inputs.only != 'indictrans2'
+    if: contains(fromJSON('["mlkit","both","all"]'), inputs.only)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -97,3 +99,36 @@ jobs:
       - name: Results
         if: always()
         run: python3 tools/annotate-file.py mlkit-log.txt
+  voices:
+    if: contains(fromJSON('["voices","all"]'), inputs.only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          pip install --quiet piper-tts huggingface_hub soundfile 2>&1 | tail -3
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "transformers==4.46.3" 2>&1 | tail -3
+      - name: Make voice samples
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python tools/mt-probe/voices_probe.py samples 2>&1 | tee voices-log.txt
+      - name: Results
+        if: always()
+        run: |
+          grep -E '^VOICE' voices-log.txt > voices-results.txt || true
+          grep -iE 'error|Traceback' voices-log.txt | tail -15 > voices-errors.txt || true
+          python3 tools/annotate-file.py voices-results.txt voices-errors.txt
+      - name: Add the recordings to the ci-out branch
+        if: always()
+        run: |
+          mkdir -p /tmp/ci && cd /tmp/ci
+          git clone -q --depth 1 -b ci-out "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" .
+          rm -rf voice-samples && cp -r "$GITHUB_WORKSPACE/samples" voice-samples || true
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -qm "Voice samples for ${GITHUB_SHA}" && git push -q origin ci-out || true
