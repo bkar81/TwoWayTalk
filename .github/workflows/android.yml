@@ -2,7 +2,7 @@ name: Android build
 on:
   push:
     branches: [ "main", "claude/**" ]
-    paths-ignore: [ "README.md", "tools/**", ".github/workflows/voice-probe.yml" ]
+    paths-ignore: [ "README.md", "tools/voice-candidates.txt", ".github/workflows/voice-probe.yml" ]
   workflow_dispatch:
 
 concurrency:
@@ -56,7 +56,13 @@ jobs:
           fi
 
       - name: Build APK and AAB
-        run: ./gradlew --no-daemon assembleRelease bundleRelease
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon assembleRelease bundleRelease 2>&1 | tee build.log
+
+      - name: Show build errors
+        if: failure()
+        run: python3 tools/annotate-log.py build.log
 
       - name: Collect files
         run: |
@@ -97,7 +103,13 @@ jobs:
           curl -fsSL --retry 3 -o app/libs/sherpa-onnx.aar \
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/sherpa-onnx-${SHERPA_VERSION}.aar"
       - name: Build debug APK
-        run: ./gradlew --no-daemon assembleDebug
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon assembleDebug 2>&1 | tee build.log
+
+      - name: Show build errors
+        if: failure()
+        run: python3 tools/annotate-log.py build.log
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
