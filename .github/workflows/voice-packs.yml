@@ -3,6 +3,8 @@ name: Voice packs
 # checks they speak with the same engine version the app uses, and puts them on the "voices-1" release.
 on:
   workflow_dispatch:
+  push:
+    paths: [ ".github/workflows/voice-packs.yml", "tools/make-voice-pack.py" ]
 permissions:
   contents: write
 env:
