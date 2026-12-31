@@ -15,20 +15,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install
+      - name: Get IndicTrans2 code and the official distilled checkpoints
         run: |
-          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet "transformers==4.46.3" sentencepiece sacremoses huggingface_hub IndicTransToolkit 2>&1 | tail -5
+          git clone -q --depth 1 https://github.com/AI4Bharat/IndicTrans2.git /tmp/it2
+          mkdir -p /tmp/models && cd /tmp/models
+          for n in indic-en-dist en-indic-dist indic-indic-dist; do
+            url="https://huggingface.co/datasets/ai4bharat/BPCC/resolve/main/additional/$n.tar.gz"
+            code=$(curl -sSL -o "$n.tar.gz" -w "%{http_code}" "$url" || true)
+            echo "::notice::download $n: HTTP $code, $(stat -c %s "$n.tar.gz" 2>/dev/null) bytes"
+            if [ "$code" = 200 ]; then mkdir -p "$n" && tar xzf "$n.tar.gz" -C "$n" && rm "$n.tar.gz"; else rm -f "$n.tar.gz"; fi
+          done
+          echo "::notice::layout: $(find /tmp/models -maxdepth 4 | head -60 | tr '\n' ' ')"
+          du -sh /tmp/models/* || true
+      - name: Install
+        run: pip install --quiet ctranslate2 sentencepiece regex indic-nlp-library mosestokenizer nltk sacremoses tqdm 2>&1 | tail -5
       - name: Run IndicTrans2
         run: |
           set -o pipefail
-          python tools/mt-probe/indictrans2_probe.py 2>&1 | tee mt-log.txt
+          python tools/mt-probe/ct2_probe.py /tmp/it2 /tmp/models 2>&1 | tee mt-log.txt
       - name: Results
         if: always()
         run: |
-          grep -E '^\{' mt-log.txt > mt-results.txt || true
+          grep -E '^(ROW|MODELS)' mt-log.txt > mt-results.txt || true
           grep -iE 'error|Traceback|exception' mt-log.txt | tail -20 >> mt-errors.txt || true
-          tail -40 mt-log.txt > mt-tail.txt
+          tail -30 mt-log.txt > mt-tail.txt
           python3 tools/annotate-file.py mt-results.txt mt-errors.txt mt-tail.txt
   mlkit:
     runs-on: ubuntu-latest
