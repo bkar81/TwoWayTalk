@@ -30,7 +30,8 @@ android {
         versionCode = appBuild
         versionName = appVersion
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            // Phones. Debug builds add x86_64 for the emulator.
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
     }
 
@@ -46,6 +47,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            ndk { abiFilters += listOf("x86_64") }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -64,7 +68,8 @@ android {
     }
     packaging {
         jniLibs {
-            useLegacyPackaging = false
+            // Packed native libraries keep the APK download small.
+            useLegacyPackaging = true
         }
         resources {
             excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES")

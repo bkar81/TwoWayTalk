@@ -81,7 +81,7 @@ jobs:
           echo "version=$VER code=$CODE" > out/build-info.txt
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           cp "$BT/lib/apksigner.jar" "$BT/zipalign" out/tools/ || true
-          cp -r "$BT/lib64" out/tools/ 2>/dev/null || true
+          mkdir -p out/tools/lib64 && cp "$BT"/lib64/libc++.so* out/tools/lib64/ 2>/dev/null || true
           ls -lR out
 
       - name: Put the build files on the ci-out branch
@@ -90,7 +90,8 @@ jobs:
           git init -q -b ci-out
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          echo "Unsigned test build files made by GitHub Actions from ${GITHUB_SHA}. Replaced on every build." > README.txt
+          echo "Unsigned test build files made by GitHub Actions from ${GITHUB_SHA}. Replaced on every build. Large files are split into .part- pieces; join them with cat." > README.txt
+          for f in $(find . -path ./.git -prune -o -type f -size +45M -print); do split -b 45m -d "$f" "$f.part-" && rm "$f"; done
           git add -A
           git commit -qm "Build files for ${GITHUB_SHA}"
           echo "::notice::sizes: $(find . -path ./.git -prune -o -type f -printf '%s %p; ' | head -c 3000)"
