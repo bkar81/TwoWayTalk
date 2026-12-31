@@ -1,0 +1,79 @@
+12-31 12:26:27.335  3118  6350 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 12:26:27.335  3118  6350 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 12:26:31.601  6257  6257 I TWT_TEST: TRANSLATE ta>hi OK 9135ms: रेलवे स्टेशन कहां है?
+12-31 12:26:35.215  6257  6257 I TWT_TEST: TRANSLATE en>fr OK 3614ms: Où se trouve la gare?
+12-31 12:26:35.654  5327  6399 W libc    : Access denied finding property "ro.hardware.chipname"
+12-31 12:26:35.923  5221  6408 I SemanticLocation: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-31 12:26:35.923  5221  6408 I SemanticLocation: 	at libcore.io.Linux.open(Native Method)
+12-31 12:26:35.923  5221  6408 I SemanticLocation: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-31 12:26:35.923  5221  6408 I SemanticLocation: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-31 12:26:35.923  5221  6408 I SemanticLocation: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-31 12:26:35.923  5221  6408 I SemanticLocation: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-31 12:26:35.971  3118  6403 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 12:26:35.971  3118  6403 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 12:26:35.977  5221  6408 I SemanticLocation: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-31 12:26:35.977  5221  6408 I SemanticLocation: 	at libcore.io.Linux.open(Native Method)
+12-31 12:26:35.977  5221  6408 I SemanticLocation: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-31 12:26:35.977  5221  6408 I SemanticLocation: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-31 12:26:35.977  5221  6408 I SemanticLocation: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-31 12:26:35.977  5221  6408 I SemanticLocation: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-31 12:27:00.250  6257  6257 I TWT_TEST: PACK kokoro-int8-multi-lang-v1_0 installed=true error=null 25024ms size=167MB
+12-31 12:27:00.250  6257  6257 I TWT_TEST: FILES kokoro-int8-multi-lang-v1_0 lexicon-us-en.txt,README.md,tokens.txt,lexicon-gb-en.txt,espeak-ng-data,voices.bin,model.int8.onnx,LICENSE,lexicon-zh.txt
+12-31 12:27:00.261  6257  6488 W sherpa-onnx: /home/runner/work/sherpa-onnx/sherpa-onnx/sherpa-onnx/jni/offline-tts.cc:operator():481
+12-31 12:27:00.261  6257  6488 W sherpa-onnx: config:
+12-31 12:27:00.261  6257  6488 W sherpa-onnx: OfflineTtsConfig(model=OfflineTtsModelConfig(vits=OfflineTtsVitsModelConfig(model="", lexicon="", tokens="", data_dir="", noise_scale=0.667, noise_scale_w=0.8, length_scale=1), matcha=OfflineTtsMatchaModelConfig(acoustic_model="", vocoder="", lexicon="", tokens="", data_dir="", noise_scale=1, length_scale=1), kokoro=OfflineTtsKokoroModelConfig(model="/data/user/0/dev.bkar81.twowaytalk/files/voices/kokoro-int8-multi-lang-v1_0/model.int8.onnx", voices="/data/user/0/dev.bkar81.twowaytalk/files/voices/kokoro-int8-multi-lang-v1_0/voices.bin", tokens="/data/user/0/dev.bkar81.twowaytalk/files/voices/kokoro-int8-multi-lang-v1_0/tokens.txt", lexicon="", data_dir="/data/user/0/dev.bkar81.twowaytalk/files/voices/kokoro-int8-multi-lang-v1_0/espeak-ng-data", length_scale=1, lang="en-us"), zipvoice=OfflineTtsZipvoiceModelConfig(tokens="", encoder="", decoder="", vocoder="", data_dir="", lexicon="", feat_scale=0.1, t_shift=0.5, target_rms=0.1, guidance_scale=1), kitten=OfflineTtsKittenModelConfig(model="", voices="
+12-31 12:27:12.989  6257  6257 I TWT_TEST: SPEAK kokoro-en-f OK 12739ms
+12-31 12:27:25.421  6257  6257 I TWT_TEST: SPEAK kokoro-en-m OK 12432ms
+12-31 12:27:28.643  3118  6350 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 12:27:28.643  3118  6350 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 12:27:36.482  3118  6557 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 12:27:36.482  3118  6557 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 12:27:37.541  6257  6257 I TWT_TEST: SPEAK kokoro-en-m2 OK 12120ms
+12-31 12:27:48.449  6257  6257 I TWT_TEST: SPEAK kokoro-en-m3 OK 10908ms
+12-31 12:28:02.366  6257  6257 I TWT_TEST: SPEAK kokoro-en-gb-m OK 13917ms
+12-31 12:28:15.332  6257  6257 I TWT_TEST: SPEAK kokoro-en-gb-m2 OK 12966ms
+12-31 12:28:27.797  6257  6257 I TWT_TEST: SPEAK kokoro-en-gb-f OK 12464ms
+12-31 12:28:42.112  6257  6257 I TWT_TEST: SPEAK kokoro-en-gb-f2 OK 14314ms
+12-31 12:28:57.631  6257  6257 I TWT_TEST: SPEAK kokoro-hi-f OK 15519ms
+12-31 12:29:12.797  6257  6257 I TWT_TEST: SPEAK kokoro-hi-m OK 15166ms
+12-31 12:29:12.800  6257  6488 W sherpa-onnx: /home/runner/work/sherpa-onnx/sherpa-onnx/sherpa-onnx/csrc/piper-phonemize-lexicon.cc:PiperPhonemesToIdsKokoroOrKitten:262
+12-31 12:29:12.800  6257  6488 W sherpa-onnx: Skip unknown phonemes. Unicode codepoint: \U+002d.
+12-31 12:29:15.200  6257  6488 W sherpa-onnx: /home/runner/work/sherpa-onnx/sherpa-onnx/sherpa-onnx/csrc/piper-phonemize-lexicon.cc:PiperPhonemesToIdsKokoroOrKitten:262
+12-31 12:29:15.200  6257  6488 W sherpa-onnx: Skip unknown phonemes. Unicode codepoint: \U+002d.
+12-31 12:29:24.586  6257  6257 I TWT_TEST: SPEAK kokoro-fr-f OK 11789ms
+12-31 12:29:37.604  6257  6257 I TWT_TEST: PACK vits-piper-ta_IN-rasa_male-medium installed=true error=null 13009ms size=77MB
+12-31 12:29:37.604  6257  6257 I TWT_TEST: FILES vits-piper-ta_IN-rasa_male-medium MODEL_CARD,tokens.txt,espeak-ng-data,ta_IN-rasa_male-medium.onnx.json,ta_IN-rasa_male-medium.onnx
+12-31 12:29:37.643  6257  6488 W sherpa-onnx: /home/runner/work/sherpa-onnx/sherpa-onnx/sherpa-onnx/jni/offline-tts.cc:operator():481
+12-31 12:29:37.643  6257  6488 W sherpa-onnx: config:
+12-31 12:29:37.643  6257  6488 W sherpa-onnx: OfflineTtsConfig(model=OfflineTtsModelConfig(vits=OfflineTtsVitsModelConfig(model="/data/user/0/dev.bkar81.twowaytalk/files/voices/vits-piper-ta_IN-rasa_male-medium/ta_IN-rasa_male-medium.onnx", lexicon="", tokens="/data/user/0/dev.bkar81.twowaytalk/files/voices/vits-piper-ta_IN-rasa_male-medium/tokens.txt", data_dir="/data/user/0/dev.bkar81.twowaytalk/files/voices/vits-piper-ta_IN-rasa_male-medium/espeak-ng-data", noise_scale=0.667, noise_scale_w=0.8, length_scale=1), matcha=OfflineTtsMatchaModelConfig(acoustic_model="", vocoder="", lexicon="", tokens="", data_dir="", noise_scale=1, length_scale=1), kokoro=OfflineTtsKokoroModelConfig(model="", voices="", tokens="", lexicon="", data_dir="", length_scale=1, lang=""), zipvoice=OfflineTtsZipvoiceModelConfig(tokens="", encoder="", decoder="", vocoder="", data_dir="", lexicon="", feat_scale=0.1, t_shift=0.5, target_rms=0.1, guidance_scale=1), kitten=OfflineTtsKittenModelConfig(model="", voices="", tokens="", data_dir="", length_scale=1), pocket=OfflineTts
+12-31 12:29:48.485  6257  6257 I TWT_TEST: SPEAK piper-ta-m OK 10880ms
+12-31 12:29:54.226  3118  6676 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-31 12:29:54.230  3118  6676 W libc    : Access denied finding property "service.adb.tls.port"
+12-31 12:29:54.448   132   132 I lowmemorykiller: lmkd data connection established
+12-31 12:29:54.479   132   132 I lowmemorykiller: Using psi monitors for memory pressure detection
+12-31 12:29:54.479   132   132 I lowmemorykiller: Properties reinitilized
+12-31 12:29:54.479  6684  6684 I lowmemorykiller: lmkd updated properties successfully
+12-31 12:29:54.479   132   132 I lowmemorykiller: lmkd data connection dropped
+12-31 12:29:54.479   132   132 I lowmemorykiller: closing lmkd data connection
+12-31 12:30:01.508  6257  6257 I TWT_TEST: PACK vits-piper-ta_IN-rasa_female-medium installed=true error=null 13013ms size=77MB
+12-31 12:30:01.508  6257  6257 I TWT_TEST: FILES vits-piper-ta_IN-rasa_female-medium MODEL_CARD,tokens.txt,espeak-ng-data,ta_IN-rasa_female-medium.onnx,ta_IN-rasa_female-medium.onnx.json
+12-31 12:30:01.537  6257  6488 W sherpa-onnx: /home/runner/work/sherpa-onnx/sherpa-onnx/sherpa-onnx/jni/offline-tts.cc:operator():481
+12-31 12:30:01.537  6257  6488 W sherpa-onnx: config:
+12-31 12:30:01.537  6257  6488 W sherpa-onnx: OfflineTtsConfig(model=OfflineTtsModelConfig(vits=OfflineTtsVitsModelConfig(model="/data/user/0/dev.bkar81.twowaytalk/files/voices/vits-piper-ta_IN-rasa_female-medium/ta_IN-rasa_female-medium.onnx", lexicon="", tokens="/data/user/0/dev.bkar81.twowaytalk/files/voices/vits-piper-ta_IN-rasa_female-medium/tokens.txt", data_dir="/data/user/0/dev.bkar81.twowaytalk/files/voices/vits-piper-ta_IN-rasa_female-medium/espeak-ng-data", noise_scale=0.667, noise_scale_w=0.8, length_scale=1), matcha=OfflineTtsMatchaModelConfig(acoustic_model="", vocoder="", lexicon="", tokens="", data_dir="", noise_scale=1, length_scale=1), kokoro=OfflineTtsKokoroModelConfig(model="", voices="", tokens="", lexicon="", data_dir="", length_scale=1, lang=""), zipvoice=OfflineTtsZipvoiceModelConfig(tokens="", encoder="", decoder="", vocoder="", data_dir="", lexicon="", feat_scale=0.1, t_shift=0.5, target_rms=0.1, guidance_scale=1), kitten=OfflineTtsKittenModelConfig(model="", voices="", tokens="", data_dir="", length_scale=1), pocket=Of
+12-31 12:30:12.518  6257  6257 I TWT_TEST: SPEAK piper-ta-f OK 11010ms
+12-31 12:30:12.548  6257  6488 W sherpa-onnx: /home/runner/work/sherpa-onnx/sherpa-onnx/sherpa-onnx/jni/offline-tts.cc:operator():481
+12-31 12:30:12.548  6257  6488 W sherpa-onnx: config:
+12-31 12:30:12.548  6257  6488 W sherpa-onnx: OfflineTtsConfig(model=OfflineTtsModelConfig(vits=OfflineTtsVitsModelConfig(model="", lexicon="", tokens="", data_dir="", noise_scale=0.667, noise_scale_w=0.8, length_scale=1), matcha=OfflineTtsMatchaModelConfig(acoustic_model="", vocoder="", lexicon="", tokens="", data_dir="", noise_scale=1, length_scale=1), kokoro=OfflineTtsKokoroModelConfig(model="/data/user/0/dev.bkar81.twowaytalk/files/voices/kokoro-int8-multi-lang-v1_0/model.int8.onnx", voices="/data/user/0/dev.bkar81.twowaytalk/files/voices/kokoro-int8-multi-lang-v1_0/voices.bin", tokens="/data/user/0/dev.bkar81.twowaytalk/files/voices/kokoro-int8-multi-lang-v1_0/tokens.txt", lexicon="", data_dir="/data/user/0/dev.bkar81.twowaytalk/files/voices/kokoro-int8-multi-lang-v1_0/espeak-ng-data", length_scale=1, lang="en-us"), zipvoice=OfflineTtsZipvoiceModelConfig(tokens="", encoder="", decoder="", vocoder="", data_dir="", lexicon="", feat_scale=0.1, t_shift=0.5, target_rms=0.1, guidance_scale=1), kitten=OfflineTtsKittenModelConfig(model="", voices="
+12-31 12:30:14.970  6257  6257 I TWT_TEST: SHARE_AUDIO en OK TwoWayTalk-English-1798720212.wav 71KB voice=Heart · natural female, American uri=content://dev.bkar81.twowaytalk.files/share/TwoWayTalk-English-1798720212.wav 2452ms
+12-31 12:30:16.755  6257  6257 I TWT_TEST: SHARE_AUDIO hi OK TwoWayTalk-Hindi-1798720214.wav 82KB voice=Alpha · natural female uri=content://dev.bkar81.twowaytalk.files/share/TwoWayTalk-Hindi-1798720214.wav 1785ms
+12-31 12:30:16.756  6257  6488 W sherpa-onnx: /home/runner/work/sherpa-onnx/sherpa-onnx/sherpa-onnx/csrc/piper-phonemize-lexicon.cc:PiperPhonemesToIdsKokoroOrKitten:262
+12-31 12:30:16.756  6257  6488 W sherpa-onnx: Skip unknown phonemes. Unicode codepoint: \U+002d.
+12-31 12:30:16.756  6257  6488 W sherpa-onnx: /home/runner/work/sherpa-onnx/sherpa-onnx/sherpa-onnx/csrc/piper-phonemize-lexicon.cc:PiperPhonemesToIdsKokoroOrKitten:262
+12-31 12:30:16.756  6257  6488 W sherpa-onnx: Skip unknown phonemes. Unicode codepoint: \U+002d.
+12-31 12:30:18.024  6257  6257 I TWT_TEST: SHARE_AUDIO fr OK TwoWayTalk-French-1798720216.wav 55KB voice=Siwis (Kokoro) · natural female uri=content://dev.bkar81.twowaytalk.files/share/TwoWayTalk-French-1798720216.wav 1269ms
+12-31 12:30:18.066  6257  6488 W sherpa-onnx: /home/runner/work/sherpa-onnx/sherpa-onnx/sherpa-onnx/jni/offline-tts.cc:operator():481
+12-31 12:30:18.066  6257  6488 W sherpa-onnx: config:
+12-31 12:30:18.066  6257  6488 W sherpa-onnx: OfflineTtsConfig(model=OfflineTtsModelConfig(vits=OfflineTtsVitsModelConfig(model="/data/user/0/dev.bkar81.twowaytalk/files/voices/vits-piper-ta_IN-rasa_female-medium/ta_IN-rasa_female-medium.onnx", lexicon="", tokens="/data/user/0/dev.bkar81.twowaytalk/files/voices/vits-piper-ta_IN-rasa_female-medium/tokens.txt", data_dir="/data/user/0/dev.bkar81.twowaytalk/files/voices/vits-piper-ta_IN-rasa_female-medium/espeak-ng-data", noise_scale=0.667, noise_scale_w=0.8, length_scale=1), matcha=OfflineTtsMatchaModelConfig(acoustic_model="", vocoder="", lexicon="", tokens="", data_dir="", noise_scale=1, length_scale=1), kokoro=OfflineTtsKokoroModelConfig(model="", voices="", tokens="", lexicon="", data_dir="", length_scale=1, lang=""), zipvoice=OfflineTtsZipvoiceModelConfig(tokens="", encoder="", decoder="", vocoder="", data_dir="", lexicon="", feat_scale=0.1, t_shift=0.5, target_rms=0.1, guidance_scale=1), kitten=OfflineTtsKittenModelConfig(model="", voices="", tokens="", data_dir="", length_scale=1), pocket=Of
+12-31 12:30:18.871  6257  6257 I TWT_TEST: SHARE_AUDIO ta OK TwoWayTalk-Tamil-1798720218.wav 48KB voice=Rasa · natural female uri=content://dev.bkar81.twowaytalk.files/share/TwoWayTalk-Tamil-1798720218.wav 847ms
+12-31 12:30:18.871  6257  6257 I TWT_TEST: AUTO_PICK canAutoPick=true
+12-31 12:30:18.871  6257  6257 I TWT_TEST: SELFTEST_DONE
