@@ -23,7 +23,8 @@ enum class ListenStatus { OFFLINE_READY, OFFLINE_DOWNLOADING, OFFLINE_CAN_DOWNLO
 
 sealed class HearEvent {
     data class Partial(val text: String) : HearEvent()
-    data class Final(val text: String) : HearEvent()
+    /** [detectedTag]: the language the phone heard, when it reports one (auto-pick). */
+    data class Final(val text: String, val detectedTag: String? = null) : HearEvent()
     data class Level(val rms: Float) : HearEvent()
     /** [canUsePhoneScreen]: Android's own voice typing screen may still work. */
     data class Error(val message: String, val canUsePhoneScreen: Boolean = false) : HearEvent()
@@ -44,12 +45,21 @@ class SpeechIn(private val context: Context) {
 
     /** Languages whose offline try failed in this session, so the next tap goes straight online. */
     private val offlineFailed = HashSet<String>()
+    private var alsoTag: String? = null
+
+    /** Called the first time the phone reports a detected language. */
+    var onDetectionWorked: (() -> Unit)? = null
 
     fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(context) ||
         (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context))
 
-    fun start(tag: String, preferOffline: Boolean, emit: (HearEvent) -> Unit) {
+    /** Whether this Android version can tell the speaker's language and English apart per sentence. */
+    val canAutoPick: Boolean get() = Build.VERSION.SDK_INT >= 34
+
+    /** [alsoTag]: a second language to listen for (auto-pick), Android 14 and newer only. */
+    fun start(tag: String, preferOffline: Boolean, alsoTag: String? = null, emit: (HearEvent) -> Unit) {
         cancel()
+        this.alsoTag = alsoTag?.takeIf { canAutoPick && !it.equals(tag, true) }
         val mySession = ++session
         val tryOffline = preferOffline && tag !in offlineFailed
         val attempts = buildList {
@@ -85,6 +95,7 @@ class SpeechIn(private val context: Context) {
         }
         recognizer = rec
         var heardSomething = false
+        var detected: String? = null
         rec.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { if (mySession == session) emit(HearEvent.Ready) }
             override fun onBeginningOfSpeech() {}
@@ -92,6 +103,12 @@ class SpeechIn(private val context: Context) {
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
+
+            override fun onLanguageDetection(results: Bundle) {
+                if (mySession != session || Build.VERSION.SDK_INT < 34) return
+                val lang = results.getString(SpeechRecognizer.DETECTED_LANGUAGE)
+                if (!lang.isNullOrBlank()) { detected = lang; onDetectionWorked?.invoke() }
+            }
 
             override fun onPartialResults(partialResults: Bundle?) {
                 if (mySession != session) return
@@ -102,9 +119,14 @@ class SpeechIn(private val context: Context) {
             override fun onResults(results: Bundle?) {
                 if (mySession != session) return
                 val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (Build.VERSION.SDK_INT >= 34) {
+                    results?.getString(SpeechRecognizer.DETECTED_LANGUAGE)?.takeIf { it.isNotBlank() }?.let {
+                        detected = it; onDetectionWorked?.invoke()
+                    }
+                }
                 destroyRecognizer()
                 if (t.isNullOrBlank()) emit(HearEvent.Error("Mic: I didn't catch that. Tap the mic and try again."))
-                else emit(HearEvent.Final(t))
+                else emit(HearEvent.Final(t, detected))
             }
 
             override fun onError(error: Int) {
@@ -124,7 +146,7 @@ class SpeechIn(private val context: Context) {
                 }
             }
         })
-        val intent = recognizeIntent(tag, attempt.preferOffline)
+        val intent = recognizeIntent(tag, attempt.preferOffline, alsoTag)
         try {
             rec.startListening(intent)
         } catch (e: Exception) {
@@ -155,7 +177,7 @@ class SpeechIn(private val context: Context) {
         runCatching { r.destroy() }
     }
 
-    private fun recognizeIntent(tag: String, preferOffline: Boolean) =
+    private fun recognizeIntent(tag: String, preferOffline: Boolean, second: String? = null) =
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag)
@@ -166,6 +188,13 @@ class SpeechIn(private val context: Context) {
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+            if (second != null && Build.VERSION.SDK_INT >= 34) {
+                val both = arrayListOf(tag, second)
+                putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+                putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, both)
+                putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+                putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, both)
+            }
         }
 
     /** Asks the phone whether this language can be heard offline. Android 13 and newer only. */

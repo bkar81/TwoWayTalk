@@ -17,6 +17,7 @@ class TwoWayApp : Application() {
     lateinit var packs: VoicePacks; private set
     lateinit var voiceOut: VoiceOut; private set
     lateinit var speechIn: SpeechIn; private set
+    lateinit var audioShare: dev.bkar81.twowaytalk.engine.AudioShare; private set
 
     /** Debug builds only: the sample conversation to show. */
     var demoSession: Long? = null
@@ -29,7 +30,8 @@ class TwoWayApp : Application() {
         packs = VoicePacks(this)
         val phone = PhoneVoice(this)
         voiceOut = VoiceOut(prefs, packs, NaturalVoice(packs), phone)
-        speechIn = SpeechIn(this)
+        speechIn = SpeechIn(this).also { s -> s.onDetectionWorked = { prefs.markAutoDetectWorked() } }
+        audioShare = dev.bkar81.twowaytalk.engine.AudioShare(this, prefs, voiceOut)
         phone.init()
     }
 }

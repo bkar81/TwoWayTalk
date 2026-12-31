@@ -110,6 +110,8 @@ fun HistoryScreen(app: TwoWayApp, onBack: () -> Unit) {
 private fun HistoryLine(app: TwoWayApp, l: Line, speaking: String?) {
     val context = LocalContext.current
     val key = "${l.id}:${l.toLang}"
+    var sharing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (sharing) ShareLineDialog(app, l) { sharing = false }
     Column {
         Text(l.original, color = TextDim, fontSize = scaled(14))
         Text(l.translated, fontSize = scaled(17))
@@ -118,7 +120,7 @@ private fun HistoryLine(app: TwoWayApp, l: Line, speaking: String?) {
                 Icon(if (speaking == key) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp, "Say again", tint = Teal)
             }
             IconButton(onClick = { copyText(context, "${l.original}\n${l.translated}") }) { Icon(Icons.Default.ContentCopy, "Copy", tint = TextDim) }
-            IconButton(onClick = { shareText(context, "${l.original}\n${l.translated}") }) { Icon(Icons.Default.Share, "Share", tint = TextDim) }
+            IconButton(onClick = { sharing = true }) { Icon(Icons.Default.Share, "Share voice or text", tint = TextDim) }
             IconButton(onClick = { app.history.delete(l.id) }) { Icon(Icons.Default.Delete, "Delete line", tint = TextDim) }
         }
     }

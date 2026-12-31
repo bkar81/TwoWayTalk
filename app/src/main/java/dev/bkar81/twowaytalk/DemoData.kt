@@ -64,6 +64,17 @@ object DemoData {
                     }
                 }
             }
+            // Share voice: make audio files the way the Share button does, and check the share link works.
+            for ((lang, text) in listOf("en" to "Where is the railway station?", "hi" to "रेलवे स्टेशन कहां है?", "fr" to "Où se trouve la gare ?", "ta" to "ரயில் நிலையம் எங்கே?")) {
+                val s0 = System.currentTimeMillis()
+                val r = runCatching {
+                    val f = app.audioShare.makeFile(text, lang)
+                    val uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", f)
+                    "${f.name} ${f.length() / 1024}KB voice=${app.voiceOut.describe(lang)} uri=$uri"
+                }
+                Log.i(TAG, "SHARE_AUDIO $lang ${if (r.isSuccess) "OK ${r.getOrNull()}" else "FAIL ${r.exceptionOrNull()}"} ${System.currentTimeMillis() - s0}ms")
+            }
+            Log.i(TAG, "AUTO_PICK canAutoPick=${app.speechIn.canAutoPick}")
             Log.i(TAG, "SELFTEST_DONE")
         }
     }

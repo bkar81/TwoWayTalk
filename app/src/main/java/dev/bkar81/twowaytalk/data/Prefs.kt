@@ -24,6 +24,8 @@ class Prefs(context: Context) {
     private val _englishAccent = str("english_accent", "en-IN")
     private val _recentPairs = str("recent_pairs", "ta|hi")
     private val _voiceChoices = str("voice_choices", "")
+    private val _autoEnglish = bool("auto_english", false)
+    private val _autoDetectWorked = bool("auto_detect_worked", false)
 
     val myLang: StateFlow<String> = _myLang.asStateFlow()
     val theirLang: StateFlow<String> = _theirLang.asStateFlow()
@@ -35,6 +37,16 @@ class Prefs(context: Context) {
     val preferOfflineListening: StateFlow<Boolean> = _preferOfflineListening.asStateFlow()
     val englishAccent: StateFlow<String> = _englishAccent.asStateFlow()
     val voiceChoicesRaw: StateFlow<String> = _voiceChoices.asStateFlow()
+    /** Hear each sentence as the speaker's language or English, whichever was spoken (Android 14+). */
+    val autoEnglish: StateFlow<Boolean> = _autoEnglish.asStateFlow()
+    /** True once this phone's speech service has reported a detected language. */
+    val autoDetectWorked: StateFlow<Boolean> = _autoDetectWorked.asStateFlow()
+
+    fun setAutoEnglish(v: Boolean) { _autoEnglish.value = v; sp.edit().putBoolean("auto_english", v).apply() }
+    fun markAutoDetectWorked() {
+        if (_autoDetectWorked.value) return
+        _autoDetectWorked.value = true; sp.edit().putBoolean("auto_detect_worked", true).apply()
+    }
 
     fun setPair(my: String, their: String) {
         _myLang.value = my; _theirLang.value = their

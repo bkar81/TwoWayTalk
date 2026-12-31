@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Keyboard
@@ -94,6 +96,7 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
     val all by app.history.lines.collectAsState()
     val speakingKey by app.voiceOut.speaking.collectAsState()
     val voiceError by app.voiceOut.lastError.collectAsState()
+    val readyPacks by app.translate.downloaded.collectAsState()
 
     var session by rememberSaveable { mutableStateOf(app.demoSession ?: System.currentTimeMillis()) }
     val lines = remember(all, session) { all.filter { it.session == session } }
@@ -108,6 +111,9 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
     var phoneTypingFor by remember { mutableStateOf<Speaker?>(null) }
     var theirHint by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf<Line?>(null) }
+    var pickingFor by remember { mutableStateOf<Speaker?>(null) }
+    var offerRedo by remember { mutableStateOf(false) }
 
     DisposableEffect(keepOn) {
         activity.setKeepScreenOn(keepOn)
@@ -129,16 +135,17 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
     fun langOf(s: Speaker) = if (s == Speaker.ME) my else their
     fun otherOf(s: Speaker) = if (s == Speaker.ME) their else my
 
-    fun process(speaker: Speaker, text: String, typed: Boolean) {
-        val from = langOf(speaker)
+    fun process(speaker: Speaker, text: String, typed: Boolean, heardLang: String? = null) {
+        val from = heardLang ?: langOf(speaker)
         val to = otherOf(speaker)
         busy = speaker
         message = null
         missingPacks = false
         phoneTypingFor = null
+        offerRedo = false
         scope.launch {
             try {
-                val translated = app.translate.translate(text.trim(), from, to)
+                val translated = if (from == to) text.trim() else app.translate.translate(text.trim(), from, to)
                 val now = System.currentTimeMillis()
                 val line = Line(now, now, session, speaker, from, to, text.trim(), translated, typed)
                 app.history.add(line)
@@ -164,12 +171,20 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
         activity.withMic {
             listening = speaker
             partial = ""
-            val tag = Languages.listeningTag(Languages.byCode(langOf(speaker)), app.prefs.englishAccent.value)
-            app.speechIn.start(tag, app.prefs.preferOfflineListening.value) { ev ->
+            val accentTag = app.prefs.englishAccent.value
+            val speakerLang = langOf(speaker)
+            val tag = Languages.listeningTag(Languages.byCode(speakerLang), accentTag)
+            // Auto-pick: also listen for English, and use whichever the phone says was spoken.
+            val also = if (app.prefs.autoEnglish.value && speakerLang != "en") accentTag else null
+            app.speechIn.start(tag, app.prefs.preferOfflineListening.value, also) { ev ->
                 when (ev) {
                     is HearEvent.Partial -> partial = ev.text
                     is HearEvent.Level -> level = ((ev.rms + 2f) / 12f).coerceIn(0f, 1f)
-                    is HearEvent.Final -> { listening = null; partial = ""; level = 0f; process(speaker, ev.text, false) }
+                    is HearEvent.Final -> {
+                        listening = null; partial = ""; level = 0f
+                        val heard = if (also != null) heardLangCode(ev.detectedTag, speakerLang) else null
+                        process(speaker, ev.text, false, heard)
+                    }
                     is HearEvent.Error -> {
                         listening = null; partial = ""; level = 0f; message = ev.message
                         phoneTypingFor = if (ev.canUsePhoneScreen) speaker else null
@@ -180,11 +195,31 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
         }
     }
 
-    fun replay(line: Line, inLang: String) {
-        val key = "${line.id}:$inLang"
+    /** Say a line again: its original words in the speaker's language, or the translation. */
+    fun replay(line: Line, original: Boolean) {
+        val key = "${line.id}:" + if (original) "o" else "t"
         if (speakingKey == key) { app.voiceOut.stop(); return }
-        val text = if (inLang == line.fromLang) line.original else line.translated
-        app.voiceOut.speak(key, text, inLang)
+        if (original) app.voiceOut.speak(key, line.original, line.fromLang)
+        else app.voiceOut.speak(key, line.translated, line.toLang)
+    }
+
+    fun changeLang(who: Speaker, code: String) {
+        if (who == Speaker.ME) app.prefs.setPair(code, if (code == their) my else their)
+        else app.prefs.setPair(if (code == my) their else my, code)
+        // If that person spoke last, offer to hear the last line again in the new language.
+        val last = lines.lastOrNull()
+        val samePerson = last != null && last.speaker == who
+        offerRedo = samePerson
+        message = if (samePerson) "Language changed to ${Languages.byCode(code).englishName}. Say the last line again?" else null
+        missingPacks = false; phoneTypingFor = null
+    }
+
+    fun redoLast() {
+        val last = lines.lastOrNull() ?: return
+        offerRedo = false; message = null
+        app.voiceOut.stop()
+        app.history.delete(last.id)
+        if (last.typed) { app.speechIn.cancel(); listening = null; typing = last.speaker } else onMic(last.speaker)
     }
 
     val state = PanelState(
@@ -197,7 +232,8 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
         onSend = { s, text -> typing = null; if (text.isNotBlank()) process(s, text, true) },
         onReplay = ::replay,
         onCopy = { l -> copyText(context, "${l.original}\n${l.translated}") },
-        onShare = { l -> shareText(context, "${l.original}\n${l.translated}") },
+        onShare = { l -> sharing = l },
+        onPickLang = { s -> pickingFor = s },
     )
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).imePadding()) {
@@ -219,6 +255,9 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
                         leadingIcon = { Icon(Icons.Default.TextFields, null, tint = if (large) Teal else TextMain) },
                         onClick = { menu = false; app.prefs.setLargeText(!large) },
                     )
+                    DropdownMenuItem(text = { Text("Redo last line") }, enabled = lines.isNotEmpty() && busy == null, onClick = {
+                        menu = false; redoLast()
+                    })
                     DropdownMenuItem(text = { Text("New conversation") }, onClick = {
                         menu = false; app.voiceOut.stop(); session = System.currentTimeMillis()
                     })
@@ -248,6 +287,7 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
                 ) {
                     Text(m, fontSize = scaled(14), modifier = Modifier.weight(1f))
                     if (missingPacks) TextButton(onClick = { onOpen(Screen.PACKS) }) { Text("Get") }
+                    if (offerRedo) TextButton(onClick = { redoLast() }) { Text("Redo last line") }
                     phoneTypingFor?.let { who ->
                         TextButton(onClick = {
                             val tag = Languages.listeningTag(Languages.byCode(langOf(who)), app.prefs.englishAccent.value)
@@ -256,7 +296,7 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
                             if (!ok) message = "Mic: this phone has no voice typing screen. Use the keyboard button to type."
                         }) { Text("Phone voice typing") }
                     }
-                    IconButton(onClick = { message = null }) { Icon(Icons.Default.Close, "Dismiss") }
+                    IconButton(onClick = { message = null; offerRedo = false }) { Icon(Icons.Default.Close, "Dismiss") }
                 }
             }
         }
@@ -275,6 +315,27 @@ fun ConversationScreen(app: TwoWayApp, activity: MainActivity, onBack: () -> Uni
             banner()
             SingleBottomBar(my, their, state, actions)
         }
+    }
+
+    sharing?.let { l -> ShareLineDialog(app, l) { sharing = null } }
+    pickingFor?.let { who ->
+        LanguagePickerDialog(
+            title = if (who == Speaker.ME) "I speak" else "They speak",
+            ready = readyPacks,
+            onPick = { lang -> pickingFor = null; changeLang(who, lang.code) },
+            onDismiss = { pickingFor = null },
+        )
+    }
+}
+
+/** Maps the language the phone heard (like "en-US") to the speaker's language or English. */
+private fun heardLangCode(detected: String?, speakerLang: String): String? {
+    if (detected.isNullOrBlank()) return null
+    val code = java.util.Locale.forLanguageTag(detected.replace('_', '-')).language
+    return when (code) {
+        "en" -> "en"
+        speakerLang -> speakerLang
+        else -> null
     }
 }
 
@@ -295,9 +356,10 @@ private class PanelActions(
     val onMic: (Speaker) -> Unit,
     val onType: (Speaker) -> Unit,
     val onSend: (Speaker, String) -> Unit,
-    val onReplay: (Line, String) -> Unit,
+    val onReplay: (Line, Boolean) -> Unit,
     val onCopy: (Line) -> Unit,
     val onShare: (Line) -> Unit,
+    val onPickLang: (Speaker) -> Unit,
 )
 
 /** One person's half of the split screen, all in that person's language. */
@@ -312,7 +374,13 @@ private fun PersonPanel(
 
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(Languages.byCode(lang).label, color = accent, fontWeight = FontWeight.SemiBold, fontSize = scaled(15), modifier = Modifier.weight(1f))
+            Row(
+                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { a.onPickLang(owner) }.padding(vertical = 4.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(Languages.byCode(lang).label, color = accent, fontWeight = FontWeight.SemiBold, fontSize = scaled(15))
+                Icon(Icons.Default.ArrowDropDown, "Change language", tint = accent)
+            }
             Text(voiceLabel, color = TextDim, fontSize = 11.sp)
         }
         LazyColumn(
@@ -331,12 +399,13 @@ private fun PersonPanel(
             }
             items(shown, key = { it.id }) { line ->
                 val mine = line.speaker == owner
-                val main = if (line.fromLang == lang) line.original else line.translated
-                val sub = if (line.fromLang == lang) line.translated else line.original
+                // Each half shows a line in its owner's language: their own words, or the translation for them.
+                val main = if (mine) line.original else line.translated
+                val sub = if (mine) line.translated else line.original
                 Bubble(
                     main = main, sub = sub, mine = mine, accent = accent,
-                    speaking = s.speakingKey == "${line.id}:$lang" || (!mine && s.speakingKey == line.id.toString()),
-                    onTap = { a.onReplay(line, lang) }, onCopy = { a.onCopy(line) }, onShare = { a.onShare(line) },
+                    speaking = s.speakingKey == "${line.id}:" + (if (mine) "o" else "t") || (!mine && s.speakingKey == line.id.toString()),
+                    onTap = { a.onReplay(line, mine) }, onCopy = { a.onCopy(line) }, onShare = { a.onShare(line) },
                 )
             }
             if (shown.isEmpty() && s.listening == null) {
@@ -371,7 +440,7 @@ private fun PersonPanel(
                 size = if (s.large) 92.dp else 80.dp, onClick = { a.onMic(owner) },
             )
             val last = s.lines.lastOrNull()
-            IconButton(onClick = { last?.let { a.onReplay(it, lang) } }, enabled = last != null) {
+            IconButton(onClick = { last?.let { a.onReplay(it, it.speaker == owner) } }, enabled = last != null) {
                 Icon(Icons.AutoMirrored.Filled.VolumeUp, "Say the last line again", tint = TextDim)
             }
         }
@@ -403,7 +472,7 @@ private fun Bubble(
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Say again") }, onClick = { menu = false; onTap() })
                 DropdownMenuItem(text = { Text("Copy") }, onClick = { menu = false; onCopy() })
-                DropdownMenuItem(text = { Text("Share") }, onClick = { menu = false; onShare() })
+                DropdownMenuItem(text = { Text("Share voice or text") }, onClick = { menu = false; onShare() })
             }
         }
     }
@@ -484,7 +553,7 @@ private fun SingleView(my: String, their: String, s: PanelState, a: PanelActions
                     Spacer(Modifier.height(4.dp))
                     Text(line.translated, fontSize = scaled(20), fontWeight = FontWeight.Medium)
                     Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                        IconButton(onClick = { a.onReplay(line, line.toLang) }) { Icon(Icons.AutoMirrored.Filled.VolumeUp, "Say again", tint = accent) }
+                        IconButton(onClick = { a.onReplay(line, false) }) { Icon(Icons.AutoMirrored.Filled.VolumeUp, "Say again", tint = accent) }
                         IconButton(onClick = { a.onCopy(line) }) { Icon(Icons.Default.ContentCopy, "Copy", tint = TextDim) }
                         IconButton(onClick = { a.onShare(line) }) { Icon(Icons.Default.Share, "Share", tint = TextDim) }
                     }
@@ -524,6 +593,12 @@ private fun SideMic(who: Speaker, lang: String, color: Color, s: PanelState, a: 
             Spacer(Modifier.width(4.dp))
             IconButton(onClick = { a.onType(who) }) { Icon(Icons.Default.Keyboard, "Type instead", tint = if (s.typing == who) color else TextDim) }
         }
-        Text(Languages.byCode(lang).nativeName, color = color, fontSize = scaled(14), fontWeight = FontWeight.Medium)
+        Row(
+            Modifier.clip(RoundedCornerShape(10.dp)).clickable { a.onPickLang(who) }.padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(Languages.byCode(lang).nativeName, color = color, fontSize = scaled(14), fontWeight = FontWeight.Medium)
+            Icon(Icons.Default.ArrowDropDown, "Change language", tint = color, modifier = Modifier.size(18.dp))
+        }
     }
 }

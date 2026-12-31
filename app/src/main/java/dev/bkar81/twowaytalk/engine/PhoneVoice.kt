@@ -100,6 +100,21 @@ class PhoneVoice(private val context: Context) {
         }
     }
 
+    /** Writes the spoken text to a WAV file with the phone's voice, for sharing. */
+    suspend fun synthesizeToFile(text: String, locale: Locale, voiceName: String?, speed: Float, file: java.io.File) {
+        val t = engine() ?: throw IllegalStateException("No speech engine on this phone")
+        val voice = voiceName?.takeIf { it.isNotBlank() }?.let { n -> runCatching { t.voices.orEmpty().firstOrNull { it.name == n } }.getOrNull() }
+        if (voice != null) t.setVoice(voice) else t.setLanguage(locale)
+        t.setSpeechRate(speed)
+        val id = UUID.randomUUID().toString()
+        val done = CompletableDeferred<Unit>()
+        waits[id] = done
+        val r = t.synthesizeToFile(text, Bundle(), file, id)
+        if (r != TextToSpeech.SUCCESS) { waits.remove(id); throw IllegalStateException("The phone voice could not save audio") }
+        withTimeoutOrNull(60_000) { done.await() } ?: throw IllegalStateException("The phone voice took too long")
+        if (!file.exists() || file.length() < 100) throw IllegalStateException("The phone voice saved no audio")
+    }
+
     fun stop() { runCatching { tts?.stop() } }
 
     fun shutdown() {

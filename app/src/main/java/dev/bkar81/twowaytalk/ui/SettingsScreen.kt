@@ -43,6 +43,8 @@ fun SettingsScreen(app: TwoWayApp, onBack: () -> Unit, onOpen: (Screen) -> Unit)
     val keepOn by app.prefs.keepScreenOn.collectAsState()
     val offline by app.prefs.preferOfflineListening.collectAsState()
     val accent by app.prefs.englishAccent.collectAsState()
+    val autoEnglish by app.prefs.autoEnglish.collectAsState()
+    val autoWorked by app.prefs.autoDetectWorked.collectAsState()
     val my by app.prefs.myLang.collectAsState()
     val their by app.prefs.theirLang.collectAsState()
     val choices by app.prefs.voiceChoicesRaw.collectAsState()
@@ -98,6 +100,13 @@ fun SettingsScreen(app: TwoWayApp, onBack: () -> Unit, onOpen: (Screen) -> Unit)
                     ToggleRow("Prefer offline listening", "Uses the phone's offline speech pack first, and the internet only if needed", offline) {
                         app.prefs.setPreferOfflineListening(it)
                     }
+                    val canAuto = app.speechIn.canAutoPick
+                    val autoNote = when {
+                        !canAuto -> "Needs Android 14 or newer. This phone can't do it."
+                        autoWorked -> "Works on this phone. Each sentence is heard as the speaker's language or English."
+                        else -> "Each sentence is heard as the speaker's language or English. It works only if your phone's speech service supports it; once it has worked, this will say so."
+                    }
+                    ToggleRow("Auto-pick English", autoNote, autoEnglish && canAuto) { if (canAuto) app.prefs.setAutoEnglish(it) }
                     Spacer(Modifier.height(10.dp))
                     Text("English accent to listen for", fontSize = scaled(15))
                     listOf("en-IN" to "Indian English", "en-US" to "American English", "en-GB" to "British English").forEach { (tag, name) ->

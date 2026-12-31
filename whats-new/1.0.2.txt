@@ -1,0 +1,4 @@
+New in 1.0.2:
+- Share voice: share any line as audio, or audio with text, in the same voice you hear.
+- Change language mid-conversation: tap the language name on either half. "Redo last line" lets you say it again in the new language.
+- Auto-pick English (Android 14+): each sentence is heard as the speaker's language or English, where your phone's speech service supports it.

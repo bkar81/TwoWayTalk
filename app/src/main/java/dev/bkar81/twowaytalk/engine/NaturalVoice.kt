@@ -97,6 +97,29 @@ class NaturalVoice(private val packs: VoicePacks) {
         if (made == 0) throw IllegalStateException("The natural voice made no sound for this text")
     }
 
+    /** Makes the whole text as one piece of audio, for sharing. Returns samples and sample rate. */
+    suspend fun synthesize(text: String, voice: NaturalVoiceInfo, speed: Float): Pair<FloatArray, Int> = withContext(gen) {
+        val pack = voice.pack
+        val tts = engineFor(pack, voice.engineLang)
+        val rate = tts.sampleRate()
+        val pause = FloatArray(rate * 25 / 100)
+        val parts = ArrayList<FloatArray>()
+        for (s in Sentences.split(text)) {
+            val out = if (pack.kind == PackKind.KOKORO && voice.engineLang.isNotBlank()) {
+                tts.generateWithConfig(s, GenerationConfig(sid = voice.speakerId, speed = speed, extra = mapOf("lang" to voice.engineLang)))
+            } else {
+                tts.generate(text = s, sid = voice.speakerId, speed = speed)
+            }
+            val samples: FloatArray? = out.samples
+            if (samples != null && samples.isNotEmpty()) { if (parts.isNotEmpty()) parts.add(pause); parts.add(samples) }
+        }
+        if (parts.isEmpty()) throw IllegalStateException("The natural voice made no sound for this text")
+        val all = FloatArray(parts.sumOf { it.size })
+        var o = 0
+        for (p in parts) { System.arraycopy(p, 0, all, o, p.size); o += p.size }
+        all to rate
+    }
+
     private suspend fun play(audio: Channel<FloatArray>, sampleRate: Int) = coroutineScope {
         val minBuf = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
         val track = AudioTrack.Builder()
