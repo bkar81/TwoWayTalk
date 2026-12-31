@@ -75,6 +75,7 @@ class NaturalVoice(private val packs: VoicePacks) {
         val sentences = Sentences.split(text)
         if (sentences.isEmpty()) return@coroutineScope
         val audio = Channel<FloatArray>(capacity = 2)
+        var made = 0
         launch(gen) {
             try {
                 for (s in sentences) {
@@ -84,13 +85,16 @@ class NaturalVoice(private val packs: VoicePacks) {
                     } else {
                         tts.generate(text = s, sid = voice.speakerId, speed = speed)
                     }
-                    audio.send(out.samples)
+                    val samples: FloatArray? = out.samples
+                    if (samples != null && samples.isNotEmpty()) { made++; audio.send(samples) }
                 }
             } finally {
                 audio.close()
             }
         }
         withContext(Dispatchers.IO) { play(audio, sampleRate) }
+        // Nothing could be made (for example, text the voice can't read): let the caller use the phone voice.
+        if (made == 0) throw IllegalStateException("The natural voice made no sound for this text")
     }
 
     private suspend fun play(audio: Channel<FloatArray>, sampleRate: Int) = coroutineScope {
@@ -122,8 +126,13 @@ class NaturalVoice(private val packs: VoicePacks) {
                 written += writeAll(track, samples)
                 first = false
             }
-            // Wait until the last sound has been played.
-            while (isActive && track.playbackHeadPosition.toLong() < written) delay(25)
+            if (written > 0) {
+                // A little silence so short replies are played out, then let the track finish.
+                written += writeAll(track, FloatArray(sampleRate / 4))
+                runCatching { track.stop() }
+                val deadline = System.currentTimeMillis() + written * 1000 / sampleRate + 2500
+                while (isActive && track.playbackHeadPosition.toLong() < written && System.currentTimeMillis() < deadline) delay(25)
+            }
         } finally {
             runCatching { track.pause(); track.flush() }
             runCatching { track.release() }

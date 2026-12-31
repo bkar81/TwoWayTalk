@@ -7,6 +7,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -29,6 +30,8 @@ import dev.bkar81.twowaytalk.ui.LocalTextScale
 import dev.bkar81.twowaytalk.ui.PacksScreen
 import dev.bkar81.twowaytalk.ui.SettingsScreen
 import dev.bkar81.twowaytalk.ui.TwoWayTheme
+import dev.bkar81.twowaytalk.ui.TextMain
+import androidx.compose.material3.LocalContentColor
 
 enum class Screen { HOME, CONVERSATION, PACKS, SETTINGS, HISTORY, ABOUT }
 
@@ -57,7 +60,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         val app = application as TwoWayApp
         // Debug builds only: open a screen directly and add sample lines, for automatic screenshots.
@@ -75,7 +81,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             val large by app.prefs.largeText.collectAsState()
             TwoWayTheme {
-                CompositionLocalProvider(LocalTextScale provides if (large) 1.45f else 1f) {
+                CompositionLocalProvider(
+                    LocalTextScale provides if (large) 1.45f else 1f,
+                    LocalContentColor provides TextMain,
+                ) {
                     Box(Modifier.fillMaxSize().background(Bg)) { AppNav(app, this@MainActivity, startScreen) }
                 }
             }

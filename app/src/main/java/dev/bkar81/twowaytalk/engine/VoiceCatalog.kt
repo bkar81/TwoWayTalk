@@ -62,7 +62,7 @@ object VoiceCatalog {
         // English
         NaturalVoiceInfo("kokoro-en-f", KOKORO, "en", "female", "American", speakerId = 3, engineLang = "en-us", best = true),
         NaturalVoiceInfo("kokoro-en-m", KOKORO, "en", "male", "American", speakerId = 16, engineLang = "en-us"),
-        NaturalVoiceInfo("kokoro-en-gb-f", KOKORO, "en", "female", "British", speakerId = 21, engineLang = "en-gb"),
+        NaturalVoiceInfo("kokoro-en-gb-f", KOKORO, "en", "female", "British", speakerId = 21, engineLang = "en-gb-x-rp"),
         NaturalVoiceInfo("piper-en-f", "vits-piper-en_US-ljspeech-medium", "en", "female", "American, smaller download"),
         NaturalVoiceInfo("piper-en-m", "vits-piper-en_US-joe-medium", "en", "male", "American, smaller download"),
         // Hindi
@@ -71,7 +71,7 @@ object VoiceCatalog {
         // French
         NaturalVoiceInfo("piper-fr-f", "vits-piper-fr_FR-siwis-medium", "fr", "female", "", best = true),
         NaturalVoiceInfo("piper-fr-m", "vits-piper-fr_FR-upmc-medium", "fr", "male", "", speakerId = 1),
-        NaturalVoiceInfo("kokoro-fr-f", KOKORO, "fr", "female", "", speakerId = 30, engineLang = "fr-fr"),
+        NaturalVoiceInfo("kokoro-fr-f", KOKORO, "fr", "female", "", speakerId = 30, engineLang = "fr"),
         // German
         NaturalVoiceInfo("piper-de-m", "vits-piper-de_DE-thorsten-medium", "de", "male", "", best = true),
         NaturalVoiceInfo("piper-de-f", "vits-piper-de_DE-kerstin-low", "de", "female", "lighter quality"),

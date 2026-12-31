@@ -153,19 +153,19 @@ class SpeechIn(private val context: Context) {
         }
 
     /** Asks the phone whether this language can be heard offline. Android 13 and newer only. */
-    @Suppress("DEPRECATION")
-    suspend fun status(tag: String): ListenStatus = withContext(Dispatchers.Main) {
-        if (!isAvailable()) return@withContext ListenStatus.NO_RECOGNIZER
-        if (Build.VERSION.SDK_INT < 33) return@withContext ListenStatus.UNKNOWN
-        val onDevice = SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+    private data class Support(val installed: List<String>, val pending: List<String>, val supported: List<String>, val online: List<String>)
+
+    /** Asks one recognizer which languages it handles. Android 13 and newer only. */
+    private suspend fun query(onDevice: Boolean, tag: String): Support? {
+        if (Build.VERSION.SDK_INT < 33) return null
         val rec = try {
             if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             else SpeechRecognizer.createSpeechRecognizer(context)
-        } catch (e: Exception) { return@withContext ListenStatus.UNKNOWN }
+        } catch (e: Exception) { return null }
         val support: RecognitionSupport? = withTimeoutOrNull(4000) {
             suspendCancellableCoroutine { cont ->
                 try {
-                    rec.checkRecognitionSupport(recognizeIntent(tag, true), context.mainExecutor,
+                    rec.checkRecognitionSupport(recognizeIntent(tag, onDevice), context.mainExecutor,
                         object : RecognitionSupportCallback {
                             override fun onSupportResult(recognitionSupport: RecognitionSupport) {
                                 if (cont.isActive) cont.resume(recognitionSupport)
@@ -176,34 +176,41 @@ class SpeechIn(private val context: Context) {
             }
         }
         runCatching { rec.destroy() }
-        if (support == null) return@withContext ListenStatus.UNKNOWN
-        val installed: List<String>
-        val pending: List<String>
-        val supported: List<String>
-        val online: List<String>
-        if (Build.VERSION.SDK_INT >= 34) {
-            installed = support.installedOnDeviceLanguages
-            pending = support.pendingOnDeviceLanguages
-            supported = support.supportedOnDeviceLanguages
-            online = support.onlineLanguages
+        if (support == null) return null
+        return if (Build.VERSION.SDK_INT >= 34) {
+            Support(support.installedOnDeviceLanguages, support.pendingOnDeviceLanguages,
+                support.supportedOnDeviceLanguages, support.onlineLanguages)
         } else {
             // Android 13 names, hidden from newer SDKs: read them by name.
             fun list(name: String): List<String> = runCatching {
                 @Suppress("UNCHECKED_CAST")
                 (support.javaClass.getMethod(name).invoke(support) as? List<String>).orEmpty()
             }.getOrDefault(emptyList())
-            installed = list("getInstalledLanguages")
-            pending = list("getPendingLanguages")
-            supported = list("getSupportedLanguages")
-            online = emptyList()
+            Support(list("getInstalledLanguages"), list("getPendingLanguages"), list("getSupportedLanguages"), emptyList())
         }
+    }
+
+    /** Whether the phone can listen to this language offline, online only, or not at all. */
+    suspend fun status(tag: String): ListenStatus = withContext(Dispatchers.Main) {
+        if (!isAvailable()) return@withContext ListenStatus.NO_RECOGNIZER
+        if (Build.VERSION.SDK_INT < 33) return@withContext ListenStatus.UNKNOWN
+        val parts = buildList {
+            if (SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) query(true, tag)?.let { add(it) }
+            if (SpeechRecognizer.isRecognitionAvailable(context)) query(false, tag)?.let { add(it) }
+        }
+        if (parts.isEmpty()) return@withContext ListenStatus.UNKNOWN
+        val installed = parts.flatMap { it.installed }
+        val pending = parts.flatMap { it.pending }
+        val supported = parts.flatMap { it.supported }
+        val online = parts.flatMap { it.online }
         when {
             matches(installed, tag) -> ListenStatus.OFFLINE_READY
             matches(pending, tag) -> ListenStatus.OFFLINE_DOWNLOADING
             matches(supported, tag) -> ListenStatus.OFFLINE_CAN_DOWNLOAD
             matches(online, tag) -> ListenStatus.ONLINE_ONLY
-            installed.isEmpty() && supported.isEmpty() && online.isEmpty() -> ListenStatus.UNKNOWN
-            else -> ListenStatus.NOT_SUPPORTED
+            // Only say "can't" when the phone listed its online languages and this one is not there.
+            online.isNotEmpty() -> ListenStatus.NOT_SUPPORTED
+            else -> ListenStatus.UNKNOWN
         }
     }
 
