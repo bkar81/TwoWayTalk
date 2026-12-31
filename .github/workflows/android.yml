@@ -93,7 +93,11 @@ jobs:
           echo "Unsigned test build files made by GitHub Actions from ${GITHUB_SHA}. Replaced on every build." > README.txt
           git add -A
           git commit -qm "Build files for ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ci-out
+          echo "::notice::sizes: $(find . -path ./.git -prune -o -type f -printf '%s %p; ' | head -c 3000)"
+          if ! git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ci-out > push.log 2>&1; then
+            echo "::error::push failed: $(tr '\n' ' ' < push.log | head -c 3000)"
+            exit 1
+          fi
 
   emulator-checks:
     needs: build
