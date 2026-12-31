@@ -2,12 +2,15 @@ name: Translation probe
 # Test only: compares AI4Bharat IndicTrans2 (MIT) with the app's current ML Kit translation.
 on:
   workflow_dispatch:
-  push:
-    paths: [ "tools/mt-probe/**", ".github/workflows/mt-probe.yml" ]
+    inputs:
+      only:
+        description: "indictrans2, mlkit or both"
+        default: both
 env:
   SHERPA_VERSION: "1.13.8"
 jobs:
   indictrans2:
+    if: inputs.only != 'mlkit'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -16,12 +19,20 @@ jobs:
         with:
           python-version: "3.11"
       - name: Get IndicTrans2 code and the official distilled checkpoints
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           git clone -q --depth 1 https://github.com/AI4Bharat/IndicTrans2.git /tmp/it2
           mkdir -p /tmp/models && cd /tmp/models
+          auth=(); [ -n "$HF_TOKEN" ] && auth=(-H "Authorization: Bearer $HF_TOKEN")
+          echo "::notice::Hugging Face token present: $([ -n "$HF_TOKEN" ] && echo yes || echo no)"
+          for m in indictrans2-indic-indic-dist-320M indictrans2-indic-en-dist-200M indictrans2-en-indic-dist-200M; do
+            echo "::notice::gate $m: $(curl -sS "https://huggingface.co/api/models/ai4bharat/$m" | python3 -c 'import json,sys;d=json.load(sys.stdin);print("gated=",d.get("gated"),"license=",d.get("cardData",{}).get("license"),"prompt=",str(d.get("cardData",{}).get("extra_gated_prompt") or d.get("cardData",{}).get("extra_gated_heading") or "")[:600],"fields=",d.get("cardData",{}).get("extra_gated_fields"))')"
+          done
+          echo "::notice::gate BPCC: $(curl -sS "https://huggingface.co/api/datasets/ai4bharat/BPCC" | python3 -c 'import json,sys;d=json.load(sys.stdin);print("gated=",d.get("gated"),"prompt=",str(d.get("cardData",{}).get("extra_gated_prompt") or "")[:600],"fields=",d.get("cardData",{}).get("extra_gated_fields"))')"
           for n in indic-en-dist en-indic-dist indic-indic-dist; do
             url="https://huggingface.co/datasets/ai4bharat/BPCC/resolve/main/additional/$n.tar.gz"
-            code=$(curl -sSL -o "$n.tar.gz" -w "%{http_code}" "$url" || true)
+            code=$(curl -sSL "${auth[@]}" -o "$n.tar.gz" -w "%{http_code}" "$url" || true)
             echo "::notice::download $n: HTTP $code, $(stat -c %s "$n.tar.gz" 2>/dev/null) bytes"
             if [ "$code" = 200 ]; then mkdir -p "$n" && tar xzf "$n.tar.gz" -C "$n" && rm "$n.tar.gz"; else rm -f "$n.tar.gz"; fi
           done
@@ -41,6 +52,7 @@ jobs:
           tail -30 mt-log.txt > mt-tail.txt
           python3 tools/annotate-file.py mt-results.txt mt-errors.txt mt-tail.txt
   mlkit:
+    if: inputs.only != 'indictrans2'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
